@@ -9,7 +9,9 @@ import 'package:yoked_in/ai/characters/character_ai_service.dart';
 import 'package:yoked_in/ai/characters/character_model.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
 import 'package:yoked_in/ai/characters/chat/character_chat_service.dart';
+import 'package:yoked_in/ai/characters/calls/speech_energy_tracker.dart';
 import 'package:yoked_in/ai/characters/chat/character_memory_service.dart';
+import 'package:yoked_in/ai/characters/expression/character_expression.dart';
 import 'package:yoked_in/ai/characters/voice/character_voice_controller.dart';
 
 enum CharacterCallStatus {
@@ -31,6 +33,7 @@ class CharacterCallState {
     this.errorMessage,
     this.voiceNotice,
     this.sttAvailable = true,
+    this.expression = CharacterExpression.neutral,
   });
 
   final CharacterCallStatus status;
@@ -46,6 +49,11 @@ class CharacterCallState {
   final String? voiceNotice;
 
   final bool sttAvailable;
+
+  /// How the character is currently playing its last reply. Kept on the state
+  /// so both call screens animate the same way; it stays at its last value
+  /// while listening, because posture does not reset between turns.
+  final CharacterExpression expression;
 
   bool get isConnecting => status == CharacterCallStatus.connecting;
   bool get isListening => status == CharacterCallStatus.listening;
@@ -63,6 +71,7 @@ class CharacterCallState {
     String? errorMessage,
     String? voiceNotice,
     bool? sttAvailable,
+    CharacterExpression? expression,
   }) {
     return CharacterCallState(
       status: status ?? this.status,
@@ -74,6 +83,7 @@ class CharacterCallState {
       errorMessage: errorMessage,
       voiceNotice: voiceNotice ?? this.voiceNotice,
       sttAvailable: sttAvailable ?? this.sttAvailable,
+      expression: expression ?? this.expression,
     );
   }
 }
@@ -96,6 +106,13 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
 
   final FlutterTts _flutterTts = FlutterTts();
   final stt.SpeechToText _speechToText = stt.SpeechToText();
+
+  /// Speaking energy for the portrait's mouth shading. Sampled per frame by
+  /// the animator; it is not part of [state] so a 60 fps mouth never causes a
+  /// Riverpod rebuild of the whole call screen.
+  final SpeechEnergyTracker _speechEnergy = SpeechEnergyTracker();
+
+  SpeechEnergyTracker get speechEnergy => _speechEnergy;
 
   Timer? _callTimer;
   Timer? _connectTimer;
@@ -166,8 +183,24 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
         }
       });
 
+      // Word progress is available on Android and iOS. Web does not report it,
+      // and there the tracker's time-estimated envelope drives the mouth.
+      // A platform that ignores the handler simply never calls it.
+      _flutterTts.setProgressHandler(
+        (String text, int startOffset, int endOffset, String word) {
+          if (_isDisposed) return;
+          _speechEnergy.onProgress(
+            startOffset: startOffset,
+            endOffset: endOffset,
+          );
+        },
+      );
+
       _flutterTts.setCompletionHandler(() {
-        if (!_isDisposed && state.status != CharacterCallStatus.ended) {
+        if (_isDisposed) return;
+        // Close the mouth before anything else can read it.
+        _speechEnergy.finish();
+        if (state.status != CharacterCallStatus.ended) {
           // Finished speaking -> listen for user's response
           _startListening();
         }
@@ -175,9 +208,15 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
 
       _flutterTts.setErrorHandler((dynamic msg) {
         debugPrint('TTS Error: $msg');
-        if (!_isDisposed && state.status != CharacterCallStatus.ended) {
+        if (_isDisposed) return;
+        _speechEnergy.finish();
+        if (state.status != CharacterCallStatus.ended) {
           _startListening();
         }
+      });
+
+      _flutterTts.setCancelHandler(() {
+        if (!_isDisposed) _speechEnergy.finish();
       });
     } catch (e) {
       debugPrint('TTS setup error: $e');
@@ -242,6 +281,10 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
         state.status == CharacterCallStatus.ended) {
       return;
     }
+
+    // Whatever ended the previous turn (completion, error, interruption) the
+    // portrait must be at rest before listening begins.
+    _speechEnergy.finish();
 
     state = state.copyWith(
       status: CharacterCallStatus.listening,
@@ -326,7 +369,7 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
       final memoryService = ref.read(characterMemoryServiceProvider);
       final memory = await memoryService.memoryFor(convId);
 
-      final rawReply = await aiService.sendCharacterMessage(
+      final reply = await aiService.sendCharacterMessage(
         characterId: characterId,
         recentMessages: recent,
         memory: memory,
@@ -334,11 +377,14 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
 
       if (_isDisposed || state.status == CharacterCallStatus.ended) return;
 
-      // 4. Save character reply to Firestore
+      // 4. Save character reply, with how it looked, to Firestore
       await chatService.addCharacterMessage(
         conversationId: convId,
-        text: rawReply,
+        text: reply.reply,
+        expression: reply.expression,
       );
+
+      state = state.copyWith(expression: reply.expression);
 
       // Fold older turns into the shared memory, so a fact learned on this
       // call is remembered in chat too.
@@ -349,11 +395,12 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
         ),
       );
 
-      // 5. Clean text for natural speech (remove *actions* and markdown)
-      final speechText = _cleanTextForSpeech(rawReply);
+      // 5. Prefer the reply's spoken version; clean it so an older Worker's
+      //    *actions* and markdown are never read aloud.
+      final speechText = _cleanTextForSpeech(reply.speech);
 
       // 6. Speak the response
-      await _speak(speechText, displaySubtitle: rawReply);
+      await _speak(speechText, displaySubtitle: reply.reply);
     } catch (e) {
       debugPrint('AI call turn error: $e');
       if (!_isDisposed && state.status != CharacterCallStatus.ended) {
@@ -381,16 +428,22 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
       characterSubtitle: displaySubtitle ?? text,
     );
 
+    // Start the envelope from this utterance. If the platform reports word
+    // progress the tracker follows it; otherwise time drives it.
+    _speechEnergy.begin(text);
+
     try {
       await _flutterTts.speak(text);
     } catch (e) {
       debugPrint('TTS speak error: $e');
+      _speechEnergy.finish();
       _startListening();
     }
   }
 
   /// User taps "Interrupt" or starts speaking while character is talking
   Future<void> interrupt() async {
+    _speechEnergy.finish();
     try {
       await _flutterTts.stop();
     } catch (_) {}
@@ -424,6 +477,8 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
     _connectTimer?.cancel();
     _silenceTimer?.cancel();
 
+    _speechEnergy.finish();
+
     try {
       await _flutterTts.stop();
     } catch (_) {}
@@ -451,6 +506,8 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
     _callTimer?.cancel();
     _connectTimer?.cancel();
     _silenceTimer?.cancel();
+    _speechEnergy.finish();
+    _speechEnergy.dispose();
     _flutterTts.stop();
     _speechToText.stop();
     super.dispose();

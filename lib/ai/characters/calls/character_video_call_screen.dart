@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:yoked_in/ai/characters/calls/character_call_controller.dart';
 import 'package:yoked_in/ai/characters/calls/character_call_widgets.dart';
+import 'package:yoked_in/ai/characters/calls/character_portrait_animator.dart';
+import 'package:yoked_in/ai/characters/calls/speech_energy_tracker.dart';
+import 'package:yoked_in/ai/characters/expression/character_expression.dart';
 import 'package:yoked_in/ai/characters/character_model.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
@@ -23,24 +26,16 @@ class CharacterVideoCallScreen extends ConsumerStatefulWidget {
 }
 
 class _CharacterVideoCallScreenState
-    extends ConsumerState<CharacterVideoCallScreen>
-    with SingleTickerProviderStateMixin {
+    extends ConsumerState<CharacterVideoCallScreen> {
   List<CameraDescription> _cameras = [];
   CameraController? _cameraController;
   bool _isCameraReady = false;
   bool _isCameraEnabled = true;
   int _selectedCameraIndex = 0;
 
-  late AnimationController _ambientAnimController;
-
   @override
   void initState() {
     super.initState();
-    _ambientAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat(reverse: true);
-
     _initCamera();
   }
 
@@ -116,7 +111,6 @@ class _CharacterVideoCallScreenState
 
   @override
   void dispose() {
-    _ambientAnimController.dispose();
     _cameraController?.dispose();
     super.dispose();
   }
@@ -161,7 +155,9 @@ class _CharacterVideoCallScreenState
             _CharacterBackdrop(
               character: character,
               characterName: characterName,
-              animation: _ambientAnimController,
+              status: callState.status,
+              expression: callState.expression,
+              speechEnergy: callController.speechEnergy,
               isSpeaking: callState.status == CharacterCallStatus.speaking,
             ),
 
@@ -364,13 +360,17 @@ class _CharacterBackdrop extends StatelessWidget {
   const _CharacterBackdrop({
     required this.character,
     required this.characterName,
-    required this.animation,
+    required this.status,
+    required this.expression,
+    required this.speechEnergy,
     required this.isSpeaking,
   });
 
   final AiCharacter? character;
   final String characterName;
-  final Animation<double> animation;
+  final CharacterCallStatus status;
+  final CharacterExpression expression;
+  final SpeechEnergyTracker speechEnergy;
   final bool isSpeaking;
 
   @override
@@ -397,41 +397,38 @@ class _CharacterBackdrop extends StatelessWidget {
       ),
     );
 
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        // Subtle ambient scale effect
-        final scale = 1.0 + (animation.value * 0.03);
+    // The animator owns the breathing, drift, emotion posture and speaking
+    // mouth shade; the backdrop keeps the portrait image and the glow.
+    return CharacterPortraitAnimator(
+      status: status,
+      expression: expression,
+      category: value?.category ?? '',
+      speechEnergy: speechEnergy,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (value != null && value.hasPortrait)
+            CloudflareMediaImage(
+              imageUrl: value.imageUrl,
+              fit: BoxFit.cover,
+              cacheWidth: 1080,
+              error: fallback,
+            )
+          else
+            fallback,
 
-        return Transform.scale(
-          scale: scale,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (value != null && value.hasPortrait)
-                CloudflareMediaImage(
-                  imageUrl: value.imageUrl,
-                  fit: BoxFit.cover,
-                  cacheWidth: 1080,
-                  error: fallback,
-                )
-              else
-                fallback,
-
-              // Speaking glow edge effect
-              if (isSpeaking)
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: Colors.deepPurpleAccent.withValues(alpha: 0.4),
-                      width: 6,
-                    ),
-                  ),
+          // Speaking glow edge effect
+          if (isSpeaking)
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: Colors.deepPurpleAccent.withValues(alpha: 0.4),
+                  width: 6,
                 ),
-            ],
-          ),
-        );
-      },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

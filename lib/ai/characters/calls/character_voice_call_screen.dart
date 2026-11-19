@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yoked_in/ai/characters/calls/character_call_controller.dart';
 import 'package:yoked_in/ai/characters/calls/character_call_widgets.dart';
+import 'package:yoked_in/ai/characters/calls/character_portrait_animator.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
 
 /// Full-screen AI Character Voice Call screen.
@@ -192,10 +193,21 @@ class _CharacterVoiceCallScreenState
                   child: ConcentricPulseRings(
                     status: callState.status,
                     size: 160,
-                    child: CallAvatar(
-                      character: character,
-                      fallbackName: characterName,
+                    // Breathing, head drift, emotion posture, gesture beats and
+                    // the speaking mouth shade all live in the animator; the
+                    // rings and the call state machine are untouched.
+                    child: CharacterPortraitAnimator(
+                      status: callState.status,
+                      expression: callState.expression,
+                      category: character?.category ?? '',
+                      speechEnergy: callController.speechEnergy,
+                      clipToCircle: true,
                       size: 140,
+                      child: CallAvatar(
+                        character: character,
+                        fallbackName: characterName,
+                        size: 140,
+                      ),
                     ),
                   ),
                 ),
