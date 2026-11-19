@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:yoked_in/ai/characters/expression/character_reply.dart';
 import 'package:yoked_in/ai/config/ai_config.dart';
 import 'package:yoked_in/services/cloudflare_media_service.dart';
 import 'package:yoked_in/services/network_http_client.dart';
@@ -212,7 +212,12 @@ class CharacterAiService {
 
   /// One chat turn: the user's own recent messages plus the character's stored
   /// memory. The character profile is read by the Worker, never sent from here.
-  Future<String> sendCharacterMessage({
+  ///
+  /// The Worker returns `reply`, `speech`, `emotion`, `action` and `intensity`.
+  /// A Worker that only sends `reply` (the pre-expression contract) still
+  /// works: the reply becomes a neutral expression whose speech equals its
+  /// text.
+  Future<CharacterReply> sendCharacterMessage({
     required String characterId,
     required List<Map<String, String>> recentMessages,
     String memory = '',
@@ -227,8 +232,8 @@ class CharacterAiService {
       AIConfig.characterChatTimeout,
     );
 
-    final reply = (result['reply'] ?? '').toString().trim();
-    if (reply.isEmpty) {
+    final reply = CharacterReply.tryParse(result);
+    if (reply == null) {
       throw const CharacterAiException(
         'The character did not answer. Please try again.',
       );

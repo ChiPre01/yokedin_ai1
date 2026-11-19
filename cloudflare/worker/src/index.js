@@ -2542,6 +2542,142 @@ Record only what the user stated or clearly implied: their name or nickname, sta
 Never invent details, never record passwords, contact details, addresses or financial data, and never describe the character's own lines.
 Merge duplicates. Keep the whole answer under 200 words. Write in the language the user mostly uses.`;
 
+// The two closed vocabularies of the structured character reply. These ids
+// are mirrored in lib/ai/characters/expression/character_expression.dart; a
+// value outside the list is normalised to neutral/none rather than rejected.
+const CHARACTER_EMOTIONS = [
+  "neutral",
+  "happy",
+  "amused",
+  "excited",
+  "affectionate",
+  "playful",
+  "thoughtful",
+  "proud",
+  "shy",
+  "surprised",
+  "concerned",
+  "sad",
+  "angry",
+  "fearful",
+  "tired",
+];
+
+const CHARACTER_ACTIONS = [
+  "none",
+  "smile",
+  "laugh",
+  "wave",
+  "nod",
+  "shake_head",
+  "shrug",
+  "look_away",
+  "lean_in",
+  "tilt_head",
+  "sigh",
+  "wink",
+  "frown",
+  "gasp",
+];
+
+const CHARACTER_REPLY_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["reply", "speech", "emotion", "action", "intensity"],
+  properties: {
+    reply: {
+      type: "string",
+      description: "The in-character message shown to the user.",
+    },
+    speech: {
+      type: "string",
+      description:
+        "The same message written to be spoken aloud: no asterisks, markdown or emoji.",
+    },
+    emotion: { type: "string", enum: CHARACTER_EMOTIONS },
+    action: { type: "string", enum: CHARACTER_ACTIONS },
+    intensity: {
+      type: "number",
+      description: "How strongly the emotion and action play, from 0 to 1.",
+    },
+  },
+};
+
+// Appended only for the structured attempt. The plain-text fallback keeps the
+// original style instruction, so an older/looser model is never told to emit
+// JSON it will not emit.
+const CHARACTER_REPLY_FORMAT_PROMPT = `Reply format (a program reads this, so follow it exactly):
+Return one JSON object with exactly these five fields and nothing else.
+- "reply": the message shown to the user. Keep your normal in-character style: 1 to 4 short paragraphs, roughly 40 to 120 words, plain text. *Actions in asterisks* are allowed here.
+- "speech": the same answer written to be read aloud by text-to-speech. It may be shorter than "reply", and it should drop anything that sounds wrong when spoken: no asterisks, no stage directions, no markdown, no emoji, no headings, no URLs spelled out.
+- "emotion": exactly one of ${CHARACTER_EMOTIONS.join(", ")}.
+- "action": exactly one of ${CHARACTER_ACTIONS.join(", ")}. Use "none" when no physical beat fits.
+- "intensity": a number from 0 to 1 for how strongly the emotion and action play. 0.2 is restrained, 0.5 is normal, 0.9 is intense.`;
+
+/**
+ * Normalises a parsed structured reply.
+ *
+ * Unknown emotion/action values become neutral/none, a missing or non-numeric
+ * intensity becomes 0.5 and is clamped, and a missing speech field falls back
+ * to the reply with stage directions stripped.
+ */
+function normalizeCharacterReply(json) {
+  const reply = clampText(json?.reply, 4000);
+  if (!reply) {
+    throw new AiError(
+      "BAD_AI_RESPONSE",
+      "The AI response did not include a reply. Please try again.",
+      502
+    );
+  }
+
+  const emotion = clampText(json?.emotion, 40).toLowerCase();
+  const action = clampText(json?.action, 40).toLowerCase();
+  const rawIntensity = json?.intensity;
+
+  return {
+    reply,
+    speech: clampText(json?.speech, 4000) || stripStageDirections(reply),
+    emotion: CHARACTER_EMOTIONS.includes(emotion) ? emotion : "neutral",
+    action: CHARACTER_ACTIONS.includes(action) ? action : "none",
+    intensity:
+      typeof rawIntensity === "number" && Number.isFinite(rawIntensity)
+        ? Math.min(1, Math.max(0, rawIntensity))
+        : 0.5,
+  };
+}
+
+/** The plain-text reply shape, for older workers/clients and schema failures. */
+function plainCharacterReply(text) {
+  const reply = clampText(text, 4000);
+  if (!reply) {
+    throw new AiError(
+      "BAD_AI_RESPONSE",
+      "The character did not answer. Please try again.",
+      502
+    );
+  }
+
+  return {
+    reply,
+    speech: stripStageDirections(reply),
+    emotion: "neutral",
+    action: "none",
+    intensity: 0.5,
+  };
+}
+
+/** Removes roleplay asterisks and markdown that TTS should not read out. */
+function stripStageDirections(text) {
+  const cleaned = text
+    .replace(/\*[^*]*\*/g, " ")
+    .replace(/[#*_`~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return cleaned || clampText(text, 4000);
+}
+
 function firestoreString(fields, name) {
   const value = fields?.[name]?.stringValue;
   return typeof value === "string" ? value : "";
@@ -2596,7 +2732,7 @@ function readChatHistory(value) {
     .slice(-CHARACTER_CHAT_MAX_MESSAGES);
 }
 
-function buildCharacterChatPrompts(character, history, memory) {
+function buildCharacterChatPrompts(character, history, memory, options = {}) {
   const profile = [
     `Your name: ${character.name}`,
     character.appearance ? `Your appearance: ${character.appearance}` : "",
@@ -2609,8 +2745,13 @@ function buildCharacterChatPrompts(character, history, memory) {
     .filter(Boolean)
     .join("\n");
 
+  const formatPrompt = options.structured
+    ? `\n\n${CHARACTER_REPLY_FORMAT_PROMPT}`
+    : "";
+
   return {
-    systemPrompt: `${CHARACTER_CHAT_SYSTEM_PROMPT}\n\n${profile}`,
+    systemPrompt:
+      `${CHARACTER_CHAT_SYSTEM_PROMPT}${formatPrompt}\n\n${profile}`,
     userPrompt: [
       "Conversation so far, oldest first:",
       history
@@ -2713,20 +2854,56 @@ async function handleCharacterChat(request, env, user, token, cors) {
   const character = await readOwnedCharacter(characterId, user, token);
   await enforceDailyCharacterAllowance(user, token);
 
-  const prompts = buildCharacterChatPrompts(character, history, memory);
-
-  const reply = await requestGroqCompletion(env, {
-    systemPrompt: prompts.systemPrompt,
-    userPrompt: prompts.userPrompt,
-    schema: null,
-    schemaName: null,
-    temperature: 0.85,
-    maxCompletionTokens: 400,
-    timeoutMs: CHARACTER_CHAT_TIMEOUT_MS,
+  const prompts = buildCharacterChatPrompts(character, history, memory, {
+    structured: true,
   });
 
+  // Structured reply first. Only a formatting failure falls back to plain
+  // text: auth, limits, timeouts and provider outages keep their own errors,
+  // so a fallback can never mask a real failure.
+  let payload = null;
+  let structured = false;
+
+  try {
+    const content = await requestGroqCompletion(env, {
+      systemPrompt: prompts.systemPrompt,
+      userPrompt: prompts.userPrompt,
+      schema: CHARACTER_REPLY_SCHEMA,
+      schemaName: "character_reply",
+      temperature: 0.85,
+      maxCompletionTokens: 500,
+      timeoutMs: CHARACTER_CHAT_TIMEOUT_MS,
+    });
+
+    payload = normalizeCharacterReply(parseJsonContent(content));
+    structured = true;
+  } catch (error) {
+    if (!(error instanceof AiError) || error.code !== "BAD_AI_RESPONSE") {
+      throw error;
+    }
+    console.error("Structured character reply failed; retrying as plain text.");
+  }
+
+  if (!payload) {
+    const plainPrompts = buildCharacterChatPrompts(character, history, memory);
+
+    const text = await requestGroqCompletion(env, {
+      systemPrompt: plainPrompts.systemPrompt,
+      userPrompt: plainPrompts.userPrompt,
+      schema: null,
+      schemaName: null,
+      temperature: 0.85,
+      maxCompletionTokens: 400,
+      timeoutMs: CHARACTER_CHAT_TIMEOUT_MS,
+    });
+
+    payload = plainCharacterReply(text);
+  }
+
+  // `reply` stays first-class so a client that predates this contract keeps
+  // working; the extra fields are additive.
   return responseJson(
-    { provider: "groq", reply: clampText(reply, 4000) },
+    { provider: "groq", ...payload, structured },
     200,
     cors
   );
