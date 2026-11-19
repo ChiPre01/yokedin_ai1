@@ -141,7 +141,8 @@ class _ConversationTile extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(Icons.forum_outlined, color: Colors.deepPurple),
+                leading:
+                    const Icon(Icons.forum_outlined, color: Colors.deepPurple),
                 title: const Text('Open Chat'),
                 onTap: () => Navigator.pop(sheetContext, 'chat'),
               ),
@@ -151,7 +152,8 @@ class _ConversationTile extends ConsumerWidget {
                 onTap: () => Navigator.pop(sheetContext, 'voice_call'),
               ),
               ListTile(
-                leading: const Icon(Icons.videocam_outlined, color: Colors.blue),
+                leading:
+                    const Icon(Icons.videocam_outlined, color: Colors.blue),
                 title: const Text('Video Call'),
                 onTap: () => Navigator.pop(sheetContext, 'video_call'),
               ),

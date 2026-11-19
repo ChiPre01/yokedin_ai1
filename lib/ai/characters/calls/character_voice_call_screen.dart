@@ -63,14 +63,16 @@ class _CharacterVoiceCallScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+            child:
+                const Text('Cancel', style: TextStyle(color: Colors.white60)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.deepPurple),
             onPressed: () {
               Navigator.pop(ctx);
               if (_manualTextController.text.trim().isNotEmpty) {
-                controller.submitManualSpeech(_manualTextController.text.trim());
+                controller
+                    .submitManualSpeech(_manualTextController.text.trim());
               }
             },
             child: const Text('Send'),
@@ -91,9 +93,8 @@ class _CharacterVoiceCallScreenState
     final characterAsync =
         ref.watch(characterStreamProvider(widget.characterId));
     final character = characterAsync.asData?.value;
-    final characterName = character?.name.isNotEmpty == true
-        ? character!.name
-        : 'AI Character';
+    final characterName =
+        character?.name.isNotEmpty == true ? character!.name : 'AI Character';
 
     final callState = ref.watch(
       characterCallControllerProvider((widget.characterId, false)),
@@ -126,7 +127,8 @@ class _CharacterVoiceCallScreenState
             children: [
               // 1. Top bar: Back, Name, Role, Timer, Status Chip
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
                     IconButton(
@@ -176,7 +178,8 @@ class _CharacterVoiceCallScreenState
                     ),
                     IconButton(
                       tooltip: 'Type message',
-                      icon: const Icon(Icons.keyboard_outlined, color: Colors.white70),
+                      icon: const Icon(Icons.keyboard_outlined,
+                          color: Colors.white70),
                       onPressed: () => _showManualInputDialog(callController),
                     ),
                   ],
@@ -209,16 +212,19 @@ class _CharacterVoiceCallScreenState
               // 4. Error or Helper hint
               if (callState.errorMessage != null)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
                   child: Text(
                     callState.errorMessage!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+                    style: const TextStyle(
+                        color: Colors.amberAccent, fontSize: 12),
                   ),
                 )
               else if (callState.status == CharacterCallStatus.listening)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
                   child: Text(
                     callState.isMuted
                         ? 'Microphone is muted'
@@ -235,7 +241,8 @@ class _CharacterVoiceCallScreenState
 
               // 5. Bottom Control Dock
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
                 margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.08),

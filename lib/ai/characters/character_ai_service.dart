@@ -1,16 +1,138 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:yoked_in/ai/config/ai_config.dart';
+import 'package:yoked_in/services/cloudflare_media_service.dart';
 import 'package:yoked_in/services/network_http_client.dart';
 
 final characterAiServiceProvider = Provider<CharacterAiService>((ref) {
   return CharacterAiService();
 });
+
+/// The portrait model rejects a reference picture at or above 512 px on either
+/// side, so references are downscaled to this before they are used.
+const int portraitReferenceMaxDimension = 480;
+
+/// Returns reference keys the portrait provider accepts.
+///
+/// New photos are already picked at [portraitReferenceMaxDimension], but
+/// pictures uploaded before that limit existed are stored at up to 1440 px.
+/// Those are downscaled into a new upload and the original is left untouched.
+/// [preparedKeys] replays an earlier downscale so a character is only shrunk
+/// once; it is ignored when it no longer lines up with [referenceKeys].
+Future<List<String>> preparePortraitReferenceKeys({
+  required String characterId,
+  required List<String> referenceKeys,
+  List<String> preparedKeys = const [],
+}) async {
+  final originals = referenceKeys
+      .map((key) => key.trim())
+      .where((key) => key.isNotEmpty)
+      .take(3)
+      .toList();
+
+  if (originals.isEmpty) return const <String>[];
+
+  final prepared = preparedKeys
+      .map((key) => key.trim())
+      .where((key) => key.isNotEmpty)
+      .toList();
+  final reusable =
+      prepared.length == originals.length ? prepared : const <String>[];
+
+  final keys = <String>[];
+
+  for (var index = 0; index < originals.length; index += 1) {
+    if (index < reusable.length) {
+      keys.add(reusable[index]);
+      continue;
+    }
+
+    keys.add(
+      await _downscaledReferenceKey(originals[index], characterId) ??
+          originals[index],
+    );
+  }
+
+  return keys;
+}
+
+/// Uploads a downscaled copy of [key] and returns its key.
+///
+/// Returns the original key when it is already small enough, and null when the
+/// picture cannot be read or re-uploaded, so the caller can carry on with the
+/// original instead of losing the reference entirely.
+Future<String?> _downscaledReferenceKey(String key, String characterId) async {
+  try {
+    final media = CloudflareMediaService.instance;
+    final bytes = await media.downloadMedia(
+      '${CloudflareMediaService.baseUrl}/media/$key',
+    );
+
+    // Decode once to learn the real size: the picker's resize hints are not
+    // honoured on every platform, and R2 metadata carries no dimensions.
+    final probe = await ui.instantiateImageCodec(bytes);
+    final frame = await probe.getNextFrame();
+    final sourceWidth = frame.image.width;
+    final sourceHeight = frame.image.height;
+    frame.image.dispose();
+
+    if (sourceWidth <= portraitReferenceMaxDimension &&
+        sourceHeight <= portraitReferenceMaxDimension) {
+      return key;
+    }
+
+    final largest = sourceWidth > sourceHeight ? sourceWidth : sourceHeight;
+    final scale = portraitReferenceMaxDimension / largest;
+    final targetWidth = (sourceWidth * scale)
+        .round()
+        .clamp(1, portraitReferenceMaxDimension)
+        .toInt();
+    final targetHeight = (sourceHeight * scale)
+        .round()
+        .clamp(1, portraitReferenceMaxDimension)
+        .toInt();
+
+    final codec = await ui.instantiateImageCodec(
+      bytes,
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
+    );
+    final smallFrame = await codec.getNextFrame();
+
+    final ByteData? png;
+    try {
+      png = await smallFrame.image.toByteData(format: ui.ImageByteFormat.png);
+    } finally {
+      smallFrame.image.dispose();
+    }
+
+    if (png == null) return null;
+
+    final upload = await media.uploadFile(
+      XFile.fromData(
+        png.buffer.asUint8List(),
+        name: 'reference-$characterId.png',
+        mimeType: 'image/png',
+      ),
+      purpose: 'character',
+      characterId: characterId,
+    );
+
+    final smallKey = (upload['key'] ?? '').toString();
+    return smallKey.isEmpty ? null : smallKey;
+  } catch (error) {
+    debugPrint('Character reference could not be downscaled: $error');
+    return null;
+  }
+}
 
 /// A user-facing character-generation failure. Widgets show [message].
 class CharacterAiException implements Exception {

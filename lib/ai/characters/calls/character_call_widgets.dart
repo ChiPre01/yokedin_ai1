@@ -197,11 +197,13 @@ class CallCaptionsBanner extends StatelessWidget {
     String captionText = '';
     Color accentColor = Colors.white70;
 
-    if (status == CharacterCallStatus.speaking && characterSubtitle.isNotEmpty) {
+    if (status == CharacterCallStatus.speaking &&
+        characterSubtitle.isNotEmpty) {
       speakerLabel = characterName;
       captionText = characterSubtitle;
       accentColor = Colors.deepPurpleAccent.shade100;
-    } else if (status == CharacterCallStatus.listening && userTranscript.isNotEmpty) {
+    } else if (status == CharacterCallStatus.listening &&
+        userTranscript.isNotEmpty) {
       speakerLabel = 'You';
       captionText = userTranscript;
       accentColor = Colors.tealAccent;
@@ -310,7 +312,8 @@ class _DraggableCameraPipState extends State<DraggableCameraPip> {
           decoration: BoxDecoration(
             color: Colors.black,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
+            border: Border.all(
+                color: Colors.white.withValues(alpha: 0.3), width: 1.5),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.5),

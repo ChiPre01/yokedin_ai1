@@ -126,9 +126,8 @@ class _CharacterVideoCallScreenState
     final characterAsync =
         ref.watch(characterStreamProvider(widget.characterId));
     final character = characterAsync.asData?.value;
-    final characterName = character?.name.isNotEmpty == true
-        ? character!.name
-        : 'AI Character';
+    final characterName =
+        character?.name.isNotEmpty == true ? character!.name : 'AI Character';
 
     final callState = ref.watch(
       characterCallControllerProvider((widget.characterId, true)),
@@ -206,7 +205,8 @@ class _CharacterVideoCallScreenState
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.white),
+                          icon:
+                              const Icon(Icons.arrow_back, color: Colors.white),
                           onPressed: () => callController.endCall(),
                         ),
                         const SizedBox(width: 8),
@@ -234,7 +234,8 @@ class _CharacterVideoCallScreenState
                                     Text(
                                       _formatDuration(callState.duration),
                                       style: TextStyle(
-                                        color: Colors.white.withValues(alpha: 0.6),
+                                        color:
+                                            Colors.white.withValues(alpha: 0.6),
                                         fontSize: 12,
                                       ),
                                     ),
@@ -258,6 +259,24 @@ class _CharacterVideoCallScreenState
                     characterName: characterName,
                   ),
 
+                  // A voice fallback is worth saying once: the character keeps
+                  // its identity even when this device lacks its accent.
+                  if ((callState.voiceNotice ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        callState.voiceNotice!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.55),
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+
                   // Helper text
                   if (callState.status == CharacterCallStatus.listening)
                     Padding(
@@ -266,9 +285,7 @@ class _CharacterVideoCallScreenState
                         vertical: 4,
                       ),
                       child: Text(
-                        callState.isMuted
-                            ? 'Muted'
-                            : 'Listening to you…',
+                        callState.isMuted ? 'Muted' : 'Listening to you…',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.7),
                           fontSize: 13,

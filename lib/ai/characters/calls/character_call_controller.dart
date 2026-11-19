@@ -9,6 +9,8 @@ import 'package:yoked_in/ai/characters/character_ai_service.dart';
 import 'package:yoked_in/ai/characters/character_model.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
 import 'package:yoked_in/ai/characters/chat/character_chat_service.dart';
+import 'package:yoked_in/ai/characters/chat/character_memory_service.dart';
+import 'package:yoked_in/ai/characters/voice/character_voice_controller.dart';
 
 enum CharacterCallStatus {
   connecting,
@@ -27,6 +29,7 @@ class CharacterCallState {
     this.isMuted = false,
     this.isSpeakerOn = true,
     this.errorMessage,
+    this.voiceNotice,
     this.sttAvailable = true,
   });
 
@@ -37,6 +40,11 @@ class CharacterCallState {
   final bool isMuted;
   final bool isSpeakerOn;
   final String? errorMessage;
+
+  /// Explains a voice fallback, for example when the saved accent is not
+  /// installed on this device.
+  final String? voiceNotice;
+
   final bool sttAvailable;
 
   bool get isConnecting => status == CharacterCallStatus.connecting;
@@ -53,6 +61,7 @@ class CharacterCallState {
     bool? isMuted,
     bool? isSpeakerOn,
     String? errorMessage,
+    String? voiceNotice,
     bool? sttAvailable,
   }) {
     return CharacterCallState(
@@ -63,6 +72,7 @@ class CharacterCallState {
       isMuted: isMuted ?? this.isMuted,
       isSpeakerOn: isSpeakerOn ?? this.isSpeakerOn,
       errorMessage: errorMessage,
+      voiceNotice: voiceNotice ?? this.voiceNotice,
       sttAvailable: sttAvailable ?? this.sttAvailable,
     );
   }
@@ -128,19 +138,15 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
 
   Future<void> _setupTts() async {
     try {
-      await _flutterTts.setLanguage('en-US');
-      await _flutterTts.setSpeechRate(0.5);
-      await _flutterTts.setVolume(1.0);
+      // Accent, voice, rate and pitch all come from the character's saved
+      // voice settings, with the resolver handling what this device lacks.
+      final resolved = await ref
+          .read(characterVoiceControllerProvider)
+          .applyTo(_flutterTts, character);
 
-      // Modulate pitch slightly based on role
-      double pitch = 1.0;
-      final role = character?.role.toLowerCase() ?? '';
-      if (role == 'companion' || role == 'storyteller') {
-        pitch = 1.08;
-      } else if (role == 'tutor') {
-        pitch = 0.98;
+      if (!_isDisposed && (resolved.notice ?? '').isNotEmpty) {
+        state = state.copyWith(voiceNotice: resolved.notice);
       }
-      await _flutterTts.setPitch(pitch);
 
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
         await _flutterTts.setSharedInstance(true);
@@ -206,7 +212,8 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
   void _startCallTimer() {
     _callTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_isDisposed) return;
-      state = state.copyWith(duration: state.duration + const Duration(seconds: 1));
+      state =
+          state.copyWith(duration: state.duration + const Duration(seconds: 1));
     });
   }
 
@@ -216,11 +223,13 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
 
     String greeting = "Hey! Great to hear from you. What's on your mind?";
     if (role == 'tutor') {
-      greeting = "Hello! Ready for our session today? What would you like to explore?";
+      greeting =
+          "Hello! Ready for our session today? What would you like to explore?";
     } else if (role == 'musician') {
       greeting = "Hey! What kind of tunes or ideas are we jamming on today?";
     } else if (role == 'storyteller') {
-      greeting = "Greetings! What world or adventure shall we journey into today?";
+      greeting =
+          "Greetings! What world or adventure shall we journey into today?";
     }
 
     await _speak(greeting);
@@ -228,7 +237,9 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
 
   /// Start listening to user speech via STT
   Future<void> _startListening() async {
-    if (_isDisposed || state.isMuted || state.status == CharacterCallStatus.ended) {
+    if (_isDisposed ||
+        state.isMuted ||
+        state.status == CharacterCallStatus.ended) {
       return;
     }
 
@@ -310,11 +321,15 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
       // 2. Read recent turns for context
       final recent = await chatService.recentMessages(convId, limit: 10);
 
-      // 3. Request reply from AI
+      // 3. Request reply from AI, with what earlier chats and calls taught it
       final aiService = ref.read(characterAiServiceProvider);
+      final memoryService = ref.read(characterMemoryServiceProvider);
+      final memory = await memoryService.memoryFor(convId);
+
       final rawReply = await aiService.sendCharacterMessage(
         characterId: characterId,
         recentMessages: recent,
+        memory: memory,
       );
 
       if (_isDisposed || state.status == CharacterCallStatus.ended) return;
@@ -323,6 +338,15 @@ class CharacterCallController extends StateNotifier<CharacterCallState> {
       await chatService.addCharacterMessage(
         conversationId: convId,
         text: rawReply,
+      );
+
+      // Fold older turns into the shared memory, so a fact learned on this
+      // call is remembered in chat too.
+      unawaited(
+        memoryService.maybeSummarize(
+          characterId: characterId,
+          conversationId: convId,
+        ),
       );
 
       // 5. Clean text for natural speech (remove *actions* and markdown)
@@ -437,7 +461,8 @@ final characterCallControllerProvider = StateNotifierProvider.autoDispose
     .family<CharacterCallController, CharacterCallState, (String, bool)>(
   (ref, params) {
     final (characterId, isVideoCall) = params;
-    final character = ref.watch(characterStreamProvider(characterId)).asData?.value;
+    final character =
+        ref.watch(characterStreamProvider(characterId)).asData?.value;
     return CharacterCallController(
       characterId: characterId,
       character: character,

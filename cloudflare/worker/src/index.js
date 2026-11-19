@@ -407,11 +407,12 @@ const GROQ_MODEL = "openai/gpt-oss-120b";
 
 // Reported by /health so a deployment can be identified without guessing.
 // Bump this when a change needs to be confirmed live.
-const WORKER_BUILD = "2026-11-16-characters";
+const WORKER_BUILD = "2026-11-18-flux-portraits";
 const WORKER_FEATURES = [
   "characters",
   "character-photos",
   "signed-media",
+  "flux-portraits",
 ];
 // Groq's image-capable model, used when a character is built from a photo.
 const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
@@ -1750,6 +1751,459 @@ function firstImageOutput(payload) {
   return null;
 }
 
+// ---------------------------------------------------------------------
+// PORTRAIT IMAGE PROVIDER
+//
+// IMAGE_PROVIDER selects the portrait backend:
+//   "wavespeed" (default) -> the existing paid provider, unchanged
+//   "flux"                -> Cloudflare Workers AI (no provider key)
+//
+// WaveSpeed stays in the file and stays the default until FLUX has been
+// verified, so rolling back is one variable rather than a revert.
+// ---------------------------------------------------------------------
+
+const IMAGE_PROVIDER_WAVESPEED = "wavespeed";
+const IMAGE_PROVIDER_FLUX = "flux";
+
+// One Workers AI model covers text-to-image and reference editing, so both
+// portrait paths share it. It is a fixed model id, not a secret: there is
+// nothing for the dashboard to configure beyond the AI binding.
+const FLUX_PORTRAIT_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
+
+// The model defaults to 1024x768 (landscape), so both dimensions are always
+// sent explicitly or portraits come back sideways.
+const FLUX_PORTRAIT_WIDTH = 768;
+const FLUX_PORTRAIT_HEIGHT = 1024;
+
+// The model rejects a reference image at or above 512 px on either side. The
+// app downscales references to 480 px before uploading; this check turns a
+// reference that slipped through into a clear message instead of a provider
+// error.
+const FLUX_REFERENCE_MAX_DIMENSION = 512;
+const MAX_FLUX_REFERENCE_BYTES = 8 * 1024 * 1024;
+const FLUX_REFERENCE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+// Free Workers AI supplies 10,000 neurons per day for the whole account and a
+// portrait costs roughly 100, so a per-user cap is what stops one account from
+// draining the shared allowance for everybody until midnight UTC.
+const CHARACTER_DAILY_IMAGE_LIMIT = 10;
+
+/** Which portrait backend this deployment uses. */
+function portraitProvider(env) {
+  const value = envString(env.IMAGE_PROVIDER).toLowerCase();
+  return value === "flux" || value === "workers-ai" || value === "workers_ai"
+    ? IMAGE_PROVIDER_FLUX
+    : IMAGE_PROVIDER_WAVESPEED;
+}
+
+/**
+ * Width and height read from a PNG, JPEG, WebP or GIF header.
+ * Returns null when the format is not recognised, in which case the size check
+ * is skipped rather than rejecting the picture.
+ */
+function imageDimensions(bytes) {
+  if (bytes.byteLength < 24) return null;
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+  // PNG: the IHDR chunk always follows the signature.
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[12] === 0x49 &&
+    bytes[13] === 0x48 &&
+    bytes[14] === 0x44 &&
+    bytes[15] === 0x52
+  ) {
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+
+  // JPEG: walk the segments until a start-of-frame marker carries the size.
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 9 < bytes.byteLength) {
+      if (bytes[offset] !== 0xff) {
+        offset += 1;
+        continue;
+      }
+      const marker = bytes[offset + 1];
+      if (
+        marker === 0xd8 ||
+        marker === 0x01 ||
+        (marker >= 0xd0 && marker <= 0xd7)
+      ) {
+        offset += 2;
+        continue;
+      }
+      const length = view.getUint16(offset + 2);
+      const isFrame =
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc;
+      if (isFrame) {
+        return {
+          height: view.getUint16(offset + 5),
+          width: view.getUint16(offset + 7),
+        };
+      }
+      if (length < 2) return null;
+      offset += 2 + length;
+    }
+    return null;
+  }
+
+  // WebP: VP8X, VP8 and VP8L each store the size differently.
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    const chunk = String.fromCharCode(
+      bytes[12],
+      bytes[13],
+      bytes[14],
+      bytes[15]
+    );
+    if (chunk === "VP8X") {
+      return {
+        width: 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)),
+        height: 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)),
+      };
+    }
+    if (chunk === "VP8 ") {
+      return {
+        width: view.getUint16(26, true) & 0x3fff,
+        height: view.getUint16(28, true) & 0x3fff,
+      };
+    }
+    if (chunk === "VP8L") {
+      const bits = view.getUint32(21, true);
+      return {
+        width: 1 + (bits & 0x3fff),
+        height: 1 + ((bits >> 14) & 0x3fff),
+      };
+    }
+    return null;
+  }
+
+  // GIF: the logical screen descriptor.
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+    return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+  }
+
+  return null;
+}
+
+/** Base64 to bytes, for models that answer with an inlined picture. */
+function base64ToBytes(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+/**
+ * Workers AI image models answer with a Response, a stream or JSON holding a
+ * base64 picture depending on the model, so every shape is accepted here.
+ */
+async function aiImageBytes(result) {
+  if (!result) return null;
+  if (result instanceof Response) {
+    return new Uint8Array(await result.arrayBuffer());
+  }
+  if (result instanceof ReadableStream) {
+    return new Uint8Array(await new Response(result).arrayBuffer());
+  }
+  if (result instanceof ArrayBuffer) return new Uint8Array(result);
+  if (ArrayBuffer.isView(result)) {
+    return new Uint8Array(result.buffer, result.byteOffset, result.byteLength);
+  }
+
+  const image = Array.isArray(result)
+    ? result[0]
+    : result.image ?? result.images?.[0] ?? result.data?.[0]?.image ?? null;
+
+  if (typeof image === "string") {
+    const base64 = image.includes(",")
+      ? image.slice(image.indexOf(",") + 1)
+      : image;
+    return base64ToBytes(base64);
+  }
+  if (image instanceof ArrayBuffer) return new Uint8Array(image);
+  if (ArrayBuffer.isView(image)) {
+    return new Uint8Array(image.buffer, image.byteOffset, image.byteLength);
+  }
+  if (Array.isArray(image) && image.every((item) => typeof item === "number")) {
+    return Uint8Array.from(image);
+  }
+
+  return null;
+}
+
+/** The picture type declared by the bytes themselves, not by a header. */
+function sniffImageType(bytes) {
+  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+    return { contentType: "image/png", extension: "png" };
+  }
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    return { contentType: "image/jpeg", extension: "jpg" };
+  }
+  if (
+    bytes.length > 12 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { contentType: "image/webp", extension: "webp" };
+  }
+  return { contentType: "image/png", extension: "png" };
+}
+
+/**
+ * Writes a generated portrait under the caller's own prefix.
+ * Shared by both providers so the stored object, key and metadata cannot
+ * drift apart between them.
+ */
+async function storeCharacterPortrait(
+  env,
+  user,
+  characterId,
+  bytes,
+  contentType
+) {
+  const extension = contentType.includes("webp")
+    ? "webp"
+    : contentType.includes("jpeg") || contentType.includes("jpg")
+      ? "jpg"
+      : "png";
+
+  const key = `${user.sub}/characters/${characterId}.${extension}`;
+
+  await env.MEDIA_BUCKET.put(key, bytes, {
+    httpMetadata: { contentType },
+    customMetadata: {
+      ownerUid: user.sub,
+      purpose: "character",
+      category: "image",
+      createdAtMs: String(Date.now()),
+    },
+  });
+
+  return { key, contentType };
+}
+
+/**
+ * Generates one portrait with Cloudflare Workers AI (FLUX).
+ *
+ * References are read from R2 and sent as multipart form data: the model
+ * accepts both text-to-image and reference editing through the same endpoint,
+ * so there is no separate edit model to configure.
+ */
+async function generateFluxPortrait({
+  env,
+  user,
+  prompt,
+  characterId,
+  referenceKeys = [],
+}) {
+  if (!env.AI || typeof env.AI.run !== "function") {
+    throw new AiError(
+      "AI_NOT_CONFIGURED",
+      "Portrait generation needs the Workers AI binding named AI on the Worker.",
+      503
+    );
+  }
+
+  const form = new FormData();
+  form.append("prompt", prompt);
+  form.append("width", String(FLUX_PORTRAIT_WIDTH));
+  form.append("height", String(FLUX_PORTRAIT_HEIGHT));
+
+  for (let index = 0; index < referenceKeys.length; index += 1) {
+    const key = referenceKeys[index];
+    const object = await env.MEDIA_BUCKET.get(key);
+
+    if (!object) {
+      throw new AiError(
+        "MEDIA_NOT_FOUND",
+        "The reference picture could not be found. Please upload it again.",
+        404
+      );
+    }
+
+    const contentType = (object.httpMetadata?.contentType || "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+
+    if (!FLUX_REFERENCE_TYPES.has(contentType)) {
+      throw new AiError(
+        "INVALID_REQUEST",
+        "Reference pictures must be JPEG, PNG or WebP. Please choose another picture.",
+        415
+      );
+    }
+
+    const bytes = new Uint8Array(await object.arrayBuffer());
+
+    if (bytes.byteLength === 0) {
+      throw new AiError(
+        "MEDIA_NOT_FOUND",
+        "The reference picture is empty. Please upload it again.",
+        404
+      );
+    }
+
+    if (bytes.byteLength > MAX_FLUX_REFERENCE_BYTES) {
+      throw new AiError(
+        "INVALID_REQUEST",
+        "The reference picture is too large. Please choose a smaller picture.",
+        413
+      );
+    }
+
+    const size = imageDimensions(bytes);
+
+    if (
+      size &&
+      (size.width >= FLUX_REFERENCE_MAX_DIMENSION ||
+        size.height >= FLUX_REFERENCE_MAX_DIMENSION)
+    ) {
+      throw new AiError(
+        "REFERENCE_TOO_LARGE",
+        `The reference picture is ${size.width}x${size.height}. Portrait ` +
+          "generation needs it under 512 px on both sides. Please replace " +
+          "the picture.",
+        400
+      );
+    }
+
+    const extension =
+      contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
+
+    form.append(
+      `input_image_${index}`,
+      new Blob([bytes], { type: contentType }),
+      `reference-${index}.${extension}`
+    );
+  }
+
+  // env.AI.run takes the form as a stream, not as a FormData object.
+  const formResponse = new Response(form);
+  let result;
+
+  try {
+    result = await env.AI.run(FLUX_PORTRAIT_MODEL, {
+      multipart: {
+        body: formResponse.body,
+        contentType: formResponse.headers.get("Content-Type"),
+      },
+    });
+  } catch (error) {
+    console.error(`Workers AI portrait failed: ${error?.message || error}`);
+    throw new AiError(
+      "AI_SERVICE_UNAVAILABLE",
+      "The image service is temporarily unavailable. Please try again.",
+      503
+    );
+  }
+
+  const bytes = await aiImageBytes(result);
+
+  if (!bytes || bytes.byteLength === 0) {
+    throw new AiError(
+      "AI_SERVICE_UNAVAILABLE",
+      "The image service returned no picture. Please try again.",
+      502
+    );
+  }
+
+  const { contentType } = sniffImageType(bytes);
+
+  return {
+    ...(await storeCharacterPortrait(env, user, characterId, bytes, contentType)),
+    provider: "flux",
+  };
+}
+
+/**
+ * Enforces the per-user daily portrait allowance.
+ *
+ * The counter lives in `ai_usage/{uid}` next to the chat counter but in its own
+ * `imageDay` / `imagesToday` fields, so one limit cannot reset the other. As
+ * with chat, an unreachable Firestore allows the request instead of blocking
+ * the feature, and the failure is logged.
+ */
+async function enforceDailyCharacterImageAllowance(user, token) {
+  const day = new Date().toISOString().slice(0, 10);
+  const usageUrl =
+    `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}` +
+    `/databases/(default)/documents/ai_usage/${encodeURIComponent(user.sub)}`;
+
+  let used = 0;
+
+  try {
+    const response = await fetch(usageUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (response.ok) {
+      const doc = await response.json();
+      const storedDay = firestoreString(doc.fields, "imageDay");
+      used = storedDay === day ? firestoreInt(doc.fields, "imagesToday") : 0;
+    } else if (response.status !== 404) {
+      console.error(`Portrait usage read failed (${response.status}); allowing.`);
+      return;
+    }
+  } catch {
+    console.error("Portrait usage read failed; allowing portrait.");
+    return;
+  }
+
+  if (used >= CHARACTER_DAILY_IMAGE_LIMIT) {
+    throw new AiError(
+      "DAILY_LIMIT",
+      `You have reached today's ${CHARACTER_DAILY_IMAGE_LIMIT} character ` +
+        "portraits. The limit resets tomorrow.",
+      429
+    );
+  }
+
+  try {
+    await fetch(
+      `${usageUrl}?updateMask.fieldPaths=imageDay` +
+        "&updateMask.fieldPaths=imagesToday",
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fields: {
+            imageDay: { stringValue: day },
+            imagesToday: { integerValue: String(used + 1) },
+          },
+        }),
+      }
+    );
+  } catch {
+    console.error("Portrait usage write failed; the counter may lag.");
+  }
+}
+
 /**
  * Asks the image provider for one portrait and returns its address.
  *
@@ -1913,6 +2367,41 @@ async function handleCharacterImage(request, env, user, token, cors) {
 
   await enforceAiRateLimit(env, user.sub);
 
+  // Reference pictures switch the portrait to the edit path, which keeps the
+  // face from the upload instead of inventing one.
+  const tf = await resolveCharacterReferences(env, user, body.referenceKeys);
+
+  if (tf.error) {
+    throw tf.error;
+  }
+
+  // FLUX on Workers AI: no provider key, no signed media links, and a per-user
+  // daily cap because the account's free neurons are shared by everyone.
+  if (portraitProvider(env) === IMAGE_PROVIDER_FLUX) {
+    await enforceDailyCharacterImageAllowance(user, token);
+
+    const portrait = await generateFluxPortrait({
+      env,
+      user,
+      prompt,
+      characterId,
+      referenceKeys: tf.keys,
+    });
+
+    return responseJson(
+      {
+        success: true,
+        key: portrait.key,
+        url: `${new URL(request.url).origin}/media/${portrait.key}`,
+        contentType: portrait.contentType,
+        provider: portrait.provider,
+      },
+      200,
+      cors
+    );
+  }
+
+  // ---- WaveSpeedAI: unchanged, kept as the rollback path ----
   const apiKey = envString(env.IMAGE_API_KEY, env.WAVESPEED_API_KEY);
   const model = envString(env.IMAGE_MODEL);
   const baseUrl = envString(
@@ -1926,13 +2415,6 @@ async function handleCharacterImage(request, env, user, token, cors) {
       "Portrait generation needs IMAGE_API_KEY (or WAVESPEED_API_KEY) on the server.",
       503
     );
-  }
-  // Reference pictures switch the portrait to the edit model, which keeps the
-  // face from the upload instead of inventing one.
-  const tf = await resolveCharacterReferences(env, user, body.referenceKeys);
-
-  if (tf.error) {
-    throw tf.error;
   }
 
   // A text portrait needs IMAGE_MODEL. A reference portrait falls back to the
@@ -1988,11 +2470,6 @@ async function handleCharacterImage(request, env, user, token, cors) {
     .split(";")[0]
     .trim()
     .toLowerCase();
-  const extension = contentType.includes("webp")
-    ? "webp"
-    : contentType.includes("jpeg") || contentType.includes("jpg")
-      ? "jpg"
-      : "png";
 
   const bytes = await download.arrayBuffer();
   if (bytes.byteLength === 0) {
@@ -2003,24 +2480,21 @@ async function handleCharacterImage(request, env, user, token, cors) {
     );
   }
 
-  const key = `${user.sub}/characters/${characterId}.${extension}`;
-
-  await env.MEDIA_BUCKET.put(key, bytes, {
-    httpMetadata: { contentType },
-    customMetadata: {
-      ownerUid: user.sub,
-      purpose: "character",
-      category: "image",
-      createdAtMs: String(Date.now()),
-    },
-  });
+  const stored = await storeCharacterPortrait(
+    env,
+    user,
+    characterId,
+    bytes,
+    contentType
+  );
 
   return responseJson(
     {
       success: true,
-      key,
-      url: `${new URL(request.url).origin}/media/${key}`,
-      contentType,
+      key: stored.key,
+      url: `${new URL(request.url).origin}/media/${stored.key}`,
+      contentType: stored.contentType,
+      provider: "wavespeed",
     },
     200,
     cors

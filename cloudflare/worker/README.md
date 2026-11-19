@@ -197,6 +197,63 @@ remove the cron trigger or R2 binding.
 The configuration does not declare a custom domain or route. Keep the existing
 `workers.dev` hostname unless a custom domain is separately confirmed.
 
+## Portrait image provider
+
+`POST /ai/characters/image` has two interchangeable backends, chosen by the
+`IMAGE_PROVIDER` Worker variable:
+
+| `IMAGE_PROVIDER` | Backend | Needs |
+|---|---|---|
+| unset or `wavespeed` | WaveSpeedAI (paid, existing) | `IMAGE_API_KEY` (or `WAVESPEED_API_KEY`), `IMAGE_MODEL`, optional `IMAGE_EDIT_MODEL` / `IMAGE_API_BASE` / `MEDIA_SIGNING_KEY` |
+| `flux` | Cloudflare Workers AI, `@cf/black-forest-labs/flux-2-klein-4b` | the `AI` binding only |
+
+The request and response bodies are identical for both, so the Flutter app is
+unaware of which one runs. Responses include a `provider` field.
+
+The WaveSpeed code, secrets and settings are deliberately retained. Rolling
+back is a single change: set `IMAGE_PROVIDER` back to `wavespeed` (or delete
+the variable) and the previous path runs again, with no code change and no
+redeploy of the app.
+
+### Enabling FLUX
+
+1. Cloudflare dashboard -> Workers & Pages -> `yokedin-media-api` ->
+   Settings -> Bindings -> add a **Workers AI** binding named `AI`.
+2. Settings -> Variables -> add `IMAGE_PROVIDER` with the value `flux`.
+3. Deploy `src/index.js`. `GET /health` reports the build and the
+   `flux-portraits` feature, so the live version is identifiable.
+
+Do not delete `IMAGE_API_KEY`, `IMAGE_MODEL`, `IMAGE_EDIT_MODEL`,
+`IMAGE_API_BASE` or `MEDIA_SIGNING_KEY` while FLUX is being evaluated: the
+rollback path above still reads them.
+
+### Reference pictures
+
+The FLUX model rejects a reference image at or above 512 px on either side. The
+app downscales new and previously uploaded references to 480 px; the stored
+original is never modified, and the downscaled copy is uploaded next to it and
+recorded in the character's `portraitReferenceKeys` field. The Worker also
+checks the header of every reference it sends and returns
+`REFERENCE_TOO_LARGE` with the picture's size when one is too big.
+
+### Daily portrait cap
+
+FLUX portraits consume the account's shared Workers AI allowance (10,000 free
+neurons per day, roughly 100 neurons per 768x1024 portrait), so the FLUX path
+enforces **10 portraits per user per day**. The counter is stored in
+`ai_usage/{uid}` in the `imageDay` / `imagesToday` fields, separately from the
+chat counter's `day` / `messagesToday` fields. Reaching the cap returns
+`429 DAILY_LIMIT`, which the app already handles.
+
+The cap is applied by the FLUX path only. The WaveSpeed rollback path keeps its
+previous behaviour, so reverting the variable restores exactly the old quota
+behaviour.
+
+Firestore must allow the signed-in owner to read and write their own
+`ai_usage/{uid}` document. If those rules are missing, the Worker logs the
+failure and allows the request rather than blocking portraits, so the cap is
+not enforced until the rules are deployed.
+
 ## Local development and checks
 
 Run these commands from `cloudflare/worker/`:
@@ -245,6 +302,11 @@ Use a valid Firebase ID token and the appropriate request bodies.
    the same UID within one minute. The first 10 reach the provider stage; the
    11th should return `429 RATE_LIMITED`. Restart the local Worker before this
    test so earlier requests have not already consumed the counter.
+9a. With `IMAGE_PROVIDER=flux` and the `AI` binding, generate a text-only
+   portrait and then one from a reference photo. Both should return `200` with
+   `provider: "flux"`. Send the same request 11 times in one day: the 11th
+   returns `429 DAILY_LIMIT`. A reference of 512 px or larger returns
+   `400 REFERENCE_TOO_LARGE` naming its size.
 10. Test expired media by uploading an object with an expiry in the past in a
     controlled local test, then verify the GET response is `410`. Triggering
     scheduled cleanup can be tested separately; cleanup deletes expired

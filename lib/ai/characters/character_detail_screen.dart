@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yoked_in/ai/characters/calls/character_video_call_screen.dart';
 import 'package:yoked_in/ai/characters/calls/character_voice_call_screen.dart';
 import 'package:yoked_in/ai/characters/character_ai_service.dart';
+import 'package:yoked_in/ai/characters/character_edit_screen.dart';
 import 'package:yoked_in/ai/characters/character_model.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
 import 'package:yoked_in/ai/characters/chat/character_chat_screen.dart';
@@ -37,16 +38,24 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
       final prompt = character.imagePrompt.trim().isNotEmpty
           ? character.imagePrompt.trim()
           : 'Photorealistic portrait of ${character.name}. '
-              '${character.appearance}'.trim();
+                  '${character.appearance}'
+              .trim();
 
       // A character built from a photo keeps that face on every regeneration.
-      final result = await ref
-          .read(characterAiServiceProvider)
-          .generatePortrait(
-            characterId: character.id,
-            prompt: prompt,
-            referenceKeys: character.referenceKeys,
-          );
+      // References uploaded before the 480 px limit existed are downscaled
+      // into a separate copy; the originals stay exactly as they are.
+      final references = await preparePortraitReferenceKeys(
+        characterId: character.id,
+        referenceKeys: character.referenceKeys,
+        preparedKeys: character.portraitReferenceKeys,
+      );
+
+      final result =
+          await ref.read(characterAiServiceProvider).generatePortrait(
+                characterId: character.id,
+                prompt: prompt,
+                referenceKeys: references,
+              );
 
       final url = (result['url'] ?? '').toString();
       final key = (result['key'] ?? '').toString();
@@ -61,6 +70,7 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
         {
           'imageUrl': url,
           'imageKey': key,
+          'portraitReferenceKeys': references,
           'portraitOrigin': character.hasReferencePhoto
               ? 'generated-photo'
               : 'generated-text',
@@ -118,6 +128,9 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
       final keys = <String>{
         if (character.imageKey.trim().isNotEmpty) character.imageKey.trim(),
         ...character.referenceKeys.where((key) => key.trim().isNotEmpty),
+        ...character.portraitReferenceKeys.where(
+          (key) => key.trim().isNotEmpty,
+        ),
       };
 
       for (final key in keys) {
@@ -132,9 +145,7 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
       // they go with it instead of being orphaned in Firestore.
       await CharacterChatService().deleteForCharacter(character.id);
 
-      await ref
-          .read(charactersServiceProvider)
-          .deleteCharacter(character.id);
+      await ref.read(charactersServiceProvider).deleteCharacter(character.id);
       if (!mounted) return;
       Navigator.pop(context);
     } catch (error) {
@@ -176,7 +187,8 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
         ),
         data: (value) {
           if (value == null) {
-            return const Center(child: Text('This character no longer exists.'));
+            return const Center(
+                child: Text('This character no longer exists.'));
           }
           return _body(value);
         },
@@ -251,9 +263,7 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
             ),
             icon: const Icon(Icons.forum_outlined, size: 18),
             label: Text(
-              character.name.isEmpty
-                  ? 'Chat'
-                  : 'Chat with ${character.name}',
+              character.name.isEmpty ? 'Chat' : 'Chat with ${character.name}',
             ),
           ),
         ),
@@ -287,7 +297,20 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: _regenerating ? null : () => _regeneratePortrait(character),
+            onPressed: () => NavigationHelper.push(
+              context,
+              CharacterEditScreen(characterId: character.id),
+            ),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit character'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed:
+                _regenerating ? null : () => _regeneratePortrait(character),
             icon: _regenerating
                 ? const SizedBox(
                     width: 16,

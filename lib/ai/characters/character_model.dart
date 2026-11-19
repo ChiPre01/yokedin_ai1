@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:yoked_in/ai/characters/voice/character_gender.dart';
+import 'package:yoked_in/ai/characters/voice/character_voice_settings.dart';
 
 /// Categories a character can belong to. The stored value is the string in
 /// [id], so documents stay readable if the list ever changes.
@@ -72,7 +74,10 @@ class AiCharacter {
     required this.imageKey,
     required this.imageUrl,
     required this.visibility,
+    this.gender = '',
+    this.voice = CharacterVoiceSettings.defaults,
     this.referenceKeys = const [],
+    this.portraitReferenceKeys = const [],
     this.portraitOrigin = 'generated-text',
     this.createdAt,
     this.updatedAt,
@@ -103,9 +108,23 @@ class AiCharacter {
   final String imageUrl;
   final String visibility; // 'private' | 'public'
 
+  /// How the character is defined. Optional: empty means not specified. This
+  /// is deliberately separate from [voice]'s gender preference.
+  final String gender;
+
+  /// How the character should sound. Preferences only; which voices exist is
+  /// resolved on the device at runtime.
+  final CharacterVoiceSettings voice;
+
   /// Uploaded photos the character was built from, kept so the portrait can be
   /// regenerated with the same face and so they can be deleted with it.
   final List<String> referenceKeys;
+
+  /// Downscaled copies of [referenceKeys] that portrait generation actually
+  /// sends, because the image model needs small pictures. The originals above
+  /// are never changed; this is the derived copy, cached so a character is
+  /// only downscaled once.
+  final List<String> portraitReferenceKeys;
 
   /// How the portrait was made: 'generated-text', 'generated-photo' or
   /// 'uploaded' (the user's own picture, used unchanged).
@@ -119,6 +138,10 @@ class AiCharacter {
   bool get hasReferencePhoto => referenceKeys.isNotEmpty;
 
   bool get usesUploadedPortrait => portraitOrigin == 'uploaded';
+
+  String get genderLabel => CharacterGender.labelFor(gender);
+
+  bool get hasGender => gender.trim().isNotEmpty;
 
   String get initial {
     final trimmed = name.trim();
@@ -136,6 +159,7 @@ class AiCharacter {
     final data = doc.data() ?? const <String, dynamic>{};
     final rawInterests = data['interests'];
     final rawReferences = data['referenceKeys'];
+    final rawPortraitReferences = data['portraitReferenceKeys'];
 
     return AiCharacter(
       id: doc.id,
@@ -159,8 +183,16 @@ class AiCharacter {
       imageKey: (data['imageKey'] ?? '').toString(),
       imageUrl: (data['imageUrl'] ?? '').toString(),
       visibility: (data['visibility'] ?? 'private').toString(),
+      gender: CharacterGender.normalized(data['gender']?.toString()),
+      voice: CharacterVoiceSettings.fromMap(data['voice']),
       referenceKeys: rawReferences is List
           ? rawReferences
+              .map((item) => item.toString().trim())
+              .where((item) => item.isNotEmpty)
+              .toList()
+          : const [],
+      portraitReferenceKeys: rawPortraitReferences is List
+          ? rawPortraitReferences
               .map((item) => item.toString().trim())
               .where((item) => item.isNotEmpty)
               .toList()
@@ -188,7 +220,10 @@ class AiCharacter {
       'imageKey': imageKey,
       'imageUrl': imageUrl,
       'visibility': visibility,
+      'gender': gender,
+      'voice': voice.toMap(),
       'referenceKeys': referenceKeys,
+      'portraitReferenceKeys': portraitReferenceKeys,
       'portraitOrigin': portraitOrigin,
       'createdAt': createdAt == null
           ? FieldValue.serverTimestamp()
@@ -212,7 +247,10 @@ class AiCharacter {
     String? imageKey,
     String? imageUrl,
     String? visibility,
+    String? gender,
+    CharacterVoiceSettings? voice,
     List<String>? referenceKeys,
+    List<String>? portraitReferenceKeys,
     String? portraitOrigin,
   }) {
     return AiCharacter(
@@ -232,7 +270,11 @@ class AiCharacter {
       imageKey: imageKey ?? this.imageKey,
       imageUrl: imageUrl ?? this.imageUrl,
       visibility: visibility ?? this.visibility,
+      gender: gender ?? this.gender,
+      voice: voice ?? this.voice,
       referenceKeys: referenceKeys ?? this.referenceKeys,
+      portraitReferenceKeys:
+          portraitReferenceKeys ?? this.portraitReferenceKeys,
       portraitOrigin: portraitOrigin ?? this.portraitOrigin,
       createdAt: createdAt,
       updatedAt: updatedAt,

@@ -8,6 +8,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:yoked_in/ai/characters/character_ai_service.dart';
 import 'package:yoked_in/ai/characters/character_model.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
+import 'package:yoked_in/ai/characters/voice/character_accent.dart';
+import 'package:yoked_in/ai/characters/voice/character_gender.dart';
+import 'package:yoked_in/ai/characters/voice/character_voice_settings.dart';
+import 'package:yoked_in/ai/characters/voice/character_voice_sheet.dart';
 import 'package:yoked_in/services/cloudflare_media_service.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
 
@@ -37,6 +41,11 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
   String _category = CharacterCategory.all.first.id;
   String _role = CharacterRole.all.first.id;
 
+  /// Optional, and never preselected: empty means the user has not said.
+  String _gender = CharacterGender.unspecified.id;
+
+  CharacterVoiceSettings _voice = CharacterVoiceSettings.defaults;
+
   _CreateMode _mode = _CreateMode.text;
 
   Map<String, dynamic>? _draft;
@@ -50,6 +59,10 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
   Uint8List? _photoBytes;
   String? _photoKey;
 
+  /// Downscaled copies of [_photoKey] that the portrait model is actually sent.
+  /// The uploaded original is never replaced.
+  List<String> _preparedReferenceKeys = const [];
+
   bool _drafting = false;
   bool _saving = false;
   bool _uploading = false;
@@ -58,14 +71,19 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
   @override
   void dispose() {
     // A picture uploaded but never used by a saved character would otherwise
-    // stay in the bucket forever.
-    final orphanKey = _photoKey;
-    if (_savedId == null && orphanKey != null && orphanKey.isNotEmpty) {
-      unawaited(
-        CloudflareMediaService.instance
-            .deleteMedia(orphanKey)
-            .catchError((Object _) {}),
-      );
+    // stay in the bucket forever. The downscaled copies go with it.
+    final orphanKeys = <String>{
+      if ((_photoKey ?? '').isNotEmpty) _photoKey!,
+      ..._preparedReferenceKeys.where((key) => key.trim().isNotEmpty),
+    };
+    if (_savedId == null) {
+      for (final orphanKey in orphanKeys) {
+        unawaited(
+          CloudflareMediaService.instance
+              .deleteMedia(orphanKey)
+              .catchError((Object _) {}),
+        );
+      }
     }
 
     _descriptionController.dispose();
@@ -108,8 +126,10 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
     try {
       final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1440,
-        maxHeight: 1440,
+        // The portrait model needs a reference picture under 512 px on both
+        // sides; 480 also keeps the face clear enough to be recognised.
+        maxWidth: 480,
+        maxHeight: 480,
         imageQuality: 85,
       );
       if (picked == null) return;
@@ -170,8 +190,12 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
   }
 
   Future<void> _removePhoto() async {
-    final key = _photoKey;
-    if (key != null && key.isNotEmpty) {
+    final keys = <String>{
+      if ((_photoKey ?? '').isNotEmpty) _photoKey!,
+      ..._preparedReferenceKeys.where((key) => key.trim().isNotEmpty),
+    };
+
+    for (final key in keys) {
       try {
         await CloudflareMediaService.instance.deleteMedia(key);
       } catch (error) {
@@ -183,6 +207,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
     setState(() {
       _photoBytes = null;
       _photoKey = null;
+      _preparedReferenceKeys = const [];
     });
   }
 
@@ -270,11 +295,23 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
         );
       }
 
-      final result = await ref.read(characterAiServiceProvider).generatePortrait(
-            characterId: id,
-            prompt: _portraitPrompt(draft, fromPhoto: fromPhoto),
-            referenceKeys: fromPhoto ? _referenceKeyList : const [],
-          );
+      // A freshly picked photo is already small, but one chosen before the
+      // 480 px limit, or on a platform that ignored the picker's resize hints,
+      // is downscaled into a separate copy. The upload itself is not modified.
+      final references = fromPhoto
+          ? await preparePortraitReferenceKeys(
+              characterId: id,
+              referenceKeys: _referenceKeyList,
+              preparedKeys: _preparedReferenceKeys,
+            )
+          : const <String>[];
+
+      final result =
+          await ref.read(characterAiServiceProvider).generatePortrait(
+                characterId: id,
+                prompt: _portraitPrompt(draft, fromPhoto: fromPhoto),
+                referenceKeys: references,
+              );
 
       final url = (result['url'] ?? '').toString();
       final key = (result['key'] ?? '').toString();
@@ -289,12 +326,14 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
         'imageKey': key,
         'portraitOrigin': fromPhoto ? 'generated-photo' : 'generated-text',
         'referenceKeys': _referenceKeyList,
+        'portraitReferenceKeys': references,
       });
 
       if (!mounted) return;
       setState(() {
         _portraitUrl = url;
         _portraitKey = key;
+        _preparedReferenceKeys = references;
         _generatingPortrait = false;
       });
     } on CharacterAiException catch (error) {
@@ -356,11 +395,14 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
         'name': name,
         'category': _category,
         'role': _role,
+        'gender': CharacterGender.normalized(_gender),
+        'voice': _voice.toMap(),
         if ((_portraitUrl ?? '').isNotEmpty) ...{
           'imageUrl': _portraitUrl,
           'imageKey': _portraitKey ?? '',
         },
         'referenceKeys': _referenceKeyList,
+        'portraitReferenceKeys': _preparedReferenceKeys,
       });
       return _savedId;
     }
@@ -382,7 +424,10 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
       imageKey: _portraitKey ?? '',
       imageUrl: _portraitUrl ?? '',
       visibility: 'private',
+      gender: CharacterGender.normalized(_gender),
+      voice: _voice,
       referenceKeys: _referenceKeyList,
+      portraitReferenceKeys: _preparedReferenceKeys,
       portraitOrigin: _isPhotoMode ? 'generated-photo' : 'generated-text',
     );
 
@@ -447,7 +492,22 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
               Expanded(child: _roleField()),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _genderField()),
+              const SizedBox(width: 12),
+              Expanded(child: _accentField()),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _voiceButton,
+              child: const Text('More voice options'),
+            ),
+          ),
+          const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -516,7 +576,8 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
             _readOnly('Backstory', _clean(draft['backstory'])),
             _readOnly('Speaking style', _clean(draft['speakingStyle'])),
             if (_stringList(draft['interests']).isNotEmpty)
-              _readOnly('Interests', _stringList(draft['interests']).join(', ')),
+              _readOnly(
+                  'Interests', _stringList(draft['interests']).join(', ')),
             const SizedBox(height: 18),
             Row(
               children: [
@@ -602,9 +663,8 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
             Icon(
               icon,
               size: 20,
-              color: selected
-                  ? Colors.deepPurple.shade300
-                  : Colors.grey.shade500,
+              color:
+                  selected ? Colors.deepPurple.shade300 : Colors.grey.shade500,
             ),
             const SizedBox(height: 6),
             Text(
@@ -654,7 +714,8 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
                     if (_photoBytes != null) ...[
                       const SizedBox(width: 8),
                       TextButton(
-                        onPressed: _hasDraft || _uploading ? null : _removePhoto,
+                        onPressed:
+                            _hasDraft || _uploading ? null : _removePhoto,
                         child: const Text('Remove'),
                       ),
                     ],
@@ -806,6 +867,67 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
               if (value != null) setState(() => _role = value);
             },
     );
+  }
+
+  Widget _genderField() {
+    return DropdownButtonFormField<String>(
+      initialValue: CharacterGender.normalized(_gender),
+      decoration: const InputDecoration(
+        labelText: 'Gender (optional)',
+        isDense: true,
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        for (final gender in CharacterGender.all)
+          DropdownMenuItem(value: gender.id, child: Text(gender.label)),
+      ],
+      onChanged: (value) {
+        setState(() => _gender = CharacterGender.normalized(value));
+      },
+    );
+  }
+
+  Widget _accentField() {
+    final accentId = CharacterAccentCatalog.byId(_voice.accentId)?.id ?? '';
+    return DropdownButtonFormField<String>(
+      initialValue: accentId,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Accent (optional)',
+        isDense: true,
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        const DropdownMenuItem(
+          value: '',
+          child: Text('No accent chosen'),
+        ),
+        for (final accent in CharacterAccentCatalog.all)
+          DropdownMenuItem(
+            value: accent.id,
+            child: Text(accent.label, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (value) {
+        final accent = CharacterAccentCatalog.byId(value);
+        setState(() {
+          _voice = _voice.copyWith(
+            accentId: accent?.id ?? '',
+            accentLabel: accent?.label ?? '',
+          );
+        });
+      },
+    );
+  }
+
+  Future<void> _voiceButton() async {
+    final updated = await CharacterVoiceSheet.show(
+      context,
+      settings: _voice,
+      role: _role,
+    );
+    if (updated == null || !mounted) return;
+    setState(() => _voice = updated);
   }
 
   Widget _readOnly(String label, String value) {

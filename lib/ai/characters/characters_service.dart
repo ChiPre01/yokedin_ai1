@@ -8,8 +8,7 @@ final charactersServiceProvider = Provider<CharactersService>((ref) {
 });
 
 /// The signed-in user's characters, newest first.
-final charactersStreamProvider =
-    StreamProvider<List<AiCharacter>>((ref) {
+final charactersStreamProvider = StreamProvider<List<AiCharacter>>((ref) {
   return ref.watch(charactersServiceProvider).watchCharacters();
 });
 
@@ -40,15 +39,16 @@ class CharactersService {
 
     return _characters.where('ownerUid', isEqualTo: uid).snapshots().map(
       (snapshot) {
-        final characters =
-            snapshot.docs.map(AiCharacter.fromDoc).toList()
-              ..sort((a, b) {
-                final aTime =
-                    a.updatedAt ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                final bTime =
-                    b.updatedAt ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                return bTime.compareTo(aTime);
-              });
+        final characters = snapshot.docs.map(AiCharacter.fromDoc).toList()
+          ..sort((a, b) {
+            final aTime = a.updatedAt ??
+                a.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            final bTime = b.updatedAt ??
+                b.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            return bTime.compareTo(aTime);
+          });
         return characters;
       },
     );

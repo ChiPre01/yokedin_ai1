@@ -51,7 +51,8 @@ class CharacterChatService {
 
   String conversationIdFor(String characterId) => '${_uid}_$characterId';
 
-  CollectionReference<Map<String, dynamic>> _messagesOf(String conversationId) =>
+  CollectionReference<Map<String, dynamic>> _messagesOf(
+          String conversationId) =>
       _conversations.doc(conversationId).collection(messagesCollectionName);
 
   /// Returns the conversation id, creating the document on first use.

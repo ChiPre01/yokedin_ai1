@@ -10,6 +10,7 @@ import 'package:yoked_in/ai/characters/character_model.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
 import 'package:yoked_in/ai/characters/chat/character_chat_model.dart';
 import 'package:yoked_in/ai/characters/chat/character_chat_service.dart';
+import 'package:yoked_in/ai/characters/chat/character_memory_service.dart';
 import 'package:yoked_in/ai/config/ai_config.dart';
 import 'package:yoked_in/helper/navigation_helper.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
@@ -36,7 +37,6 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
   String? _conversationId;
   bool _opening = true;
   bool _awaiting = false;
-  bool _summarizing = false;
   bool _dailyLimit = false;
   String? _error;
 
@@ -71,11 +71,12 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
         return;
       }
 
-      final id = await ref.read(characterChatServiceProvider).ensureConversation(
-            characterId: widget.characterId,
-            characterName: character.name,
-            characterImageKey: character.imageKey,
-          );
+      final id =
+          await ref.read(characterChatServiceProvider).ensureConversation(
+                characterId: widget.characterId,
+                characterName: character.name,
+                characterImageKey: character.imageKey,
+              );
 
       if (!mounted) return;
       setState(() {
@@ -164,11 +165,12 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
       limit: AIConfig.characterChatHistoryLimit,
     );
 
-    final reply = await ref.read(characterAiServiceProvider).sendCharacterMessage(
-          characterId: widget.characterId,
-          recentMessages: history,
-          memory: conversation?.memorySummary ?? '',
-        );
+    final reply =
+        await ref.read(characterAiServiceProvider).sendCharacterMessage(
+              characterId: widget.characterId,
+              recentMessages: history,
+              memory: conversation?.memorySummary ?? '',
+            );
 
     await service.addCharacterMessage(
       conversationId: conversationId,
@@ -185,45 +187,13 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
   }
 
   /// Folds the oldest unsummarised turns into the stored memory once enough
-  /// have piled up, so prompt cost stays flat instead of growing forever.
-  Future<void> _maybeSummarize(String conversationId) async {
-    if (_summarizing) return;
-    _summarizing = true;
-
-    try {
-      final service = ref.read(characterChatServiceProvider);
-      final conversation = await service.getConversation(conversationId);
-      if (conversation == null) return;
-
-      final pending = conversation.unsummarizedCount;
-      if (pending < AIConfig.characterMemoryBatchSize) return;
-
-      final batch = await service.messagesForMemory(
-        conversationId,
-        skip: conversation.summarizedCount,
-        limit: AIConfig.characterMemoryBatchSize,
-      );
-      if (batch.isEmpty) return;
-
-      final summary =
-          await ref.read(characterAiServiceProvider).summarizeCharacterMemory(
-                characterId: widget.characterId,
-                messages: batch,
-                memory: conversation.memorySummary,
-              );
-      if (summary.isEmpty) return;
-
-      await service.setMemory(
-        conversationId,
-        summary: summary,
-        summarizedCount: conversation.summarizedCount + batch.length,
-      );
-    } catch (error) {
-      // Memory is an optimisation: a failure must never break the chat.
-      debugPrint('Character memory update failed: $error');
-    } finally {
-      _summarizing = false;
-    }
+  /// have piled up. Chat and voice calls share the same service, so memory is
+  /// one conversation-wide fact rather than two drifting copies.
+  Future<void> _maybeSummarize(String conversationId) {
+    return ref.read(characterMemoryServiceProvider).maybeSummarize(
+          characterId: widget.characterId,
+          conversationId: conversationId,
+        );
   }
 
   Future<void> _clearHistory() async {
@@ -254,9 +224,7 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
     if (confirmed != true) return;
 
     try {
-      await ref
-          .read(characterChatServiceProvider)
-          .clearHistory(conversationId);
+      await ref.read(characterChatServiceProvider).clearHistory(conversationId);
       if (!mounted) return;
       setState(() => _error = null);
     } catch (error) {
@@ -389,10 +357,8 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
   }
 
   Widget _composer() {
-    final enabled = !_opening &&
-        _conversationId != null &&
-        !_awaiting &&
-        !_dailyLimit;
+    final enabled =
+        !_opening && _conversationId != null && !_awaiting && !_dailyLimit;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 14),
@@ -421,7 +387,8 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
                 hintText: _dailyLimit
                     ? "Today's message limit reached"
                     : 'Message your character…',
-                hintStyle: TextStyle(fontSize: 13.5, color: Colors.grey.shade400),
+                hintStyle:
+                    TextStyle(fontSize: 13.5, color: Colors.grey.shade400),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(24),
                   borderSide: BorderSide.none,
