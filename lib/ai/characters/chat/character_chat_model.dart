@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:yoked_in/ai/characters/expression/character_expression.dart';
 
 /// How a character reply is produced and remembered.
 ///
@@ -81,6 +82,7 @@ class CharacterChatMessage {
     required this.role,
     required this.text,
     this.createdAt,
+    this.expression = CharacterExpression.neutral,
   });
 
   final String id;
@@ -89,6 +91,11 @@ class CharacterChatMessage {
   final String role;
   final String text;
   final DateTime? createdAt;
+
+  /// How the character looked when it said this. Messages written before the
+  /// expression fields existed read back as
+  /// [CharacterExpression.neutral], so old conversations keep loading.
+  final CharacterExpression expression;
 
   bool get isUser => role == 'user';
 
@@ -99,16 +106,27 @@ class CharacterChatMessage {
     return null;
   }
 
-  factory CharacterChatMessage.fromDoc(
-    DocumentSnapshot<Map<String, dynamic>> doc,
+  /// Builds a message from a stored map. Split out from [fromDoc] so the
+  /// persistence format can be tested without a Firestore snapshot.
+  factory CharacterChatMessage.fromData(
+    String id,
+    Map<String, dynamic> data,
   ) {
-    final data = doc.data() ?? const <String, dynamic>{};
-
     return CharacterChatMessage(
-      id: doc.id,
+      id: id,
       role: (data['role'] ?? 'user').toString(),
       text: (data['text'] ?? '').toString(),
       createdAt: _date(data['createdAt']),
+      expression: CharacterExpression.fromJson(data),
+    );
+  }
+
+  factory CharacterChatMessage.fromDoc(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    return CharacterChatMessage.fromData(
+      doc.id,
+      doc.data() ?? const <String, dynamic>{},
     );
   }
 

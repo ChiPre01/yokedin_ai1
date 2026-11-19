@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yoked_in/ai/characters/chat/character_chat_model.dart';
+import 'package:yoked_in/ai/characters/expression/character_expression.dart';
 
 final characterChatServiceProvider = Provider<CharacterChatService>((ref) {
   return CharacterChatService();
@@ -152,14 +153,21 @@ class CharacterChatService {
     );
   }
 
+  /// Stores a character reply and, when supplied, what it looked like.
+  ///
+  /// The expression fields are additive: a document written without them is
+  /// still readable, and an older client that reads this document simply
+  /// ignores the extra keys.
   Future<void> addCharacterMessage({
     required String conversationId,
     required String text,
+    CharacterExpression expression = CharacterExpression.neutral,
   }) {
     return _addMessage(
       conversationId: conversationId,
       role: 'character',
       text: text,
+      expression: expression,
     );
   }
 
@@ -167,6 +175,7 @@ class CharacterChatService {
     required String conversationId,
     required String role,
     required String text,
+    CharacterExpression? expression,
   }) async {
     final batch = _firestore.batch();
 
@@ -175,6 +184,7 @@ class CharacterChatService {
       'role': role,
       'text': text,
       'createdAt': FieldValue.serverTimestamp(),
+      if (expression != null) ...expression.toMap(),
     });
 
     batch.set(

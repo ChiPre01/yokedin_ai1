@@ -172,9 +172,13 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
               memory: conversation?.memorySummary ?? '',
             );
 
+    // The written reply is what the transcript keeps; emotion, gesture and
+    // intensity travel with it so the same message can be replayed with its
+    // expression later.
     await service.addCharacterMessage(
       conversationId: conversationId,
-      text: reply,
+      text: reply.reply,
+      expression: reply.expression,
     );
 
     if (!mounted) return;
@@ -519,6 +523,18 @@ class _Bubble extends StatelessWidget {
               color: Colors.black87,
             ),
           ),
+          if (!isUser && !message.expression.gesture.isNone)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '*${message.expression.gesture.label}*',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontStyle: FontStyle.italic,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ),
           if (time.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
