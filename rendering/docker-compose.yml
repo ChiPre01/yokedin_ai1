@@ -1,0 +1,39 @@
+# Local render service for Yoked In Studio and Movie Studio.
+#
+#   docker compose up -d --build      start (or rebuild after code changes)
+#   docker compose logs -f            follow logs
+#   docker compose down               stop the container
+#
+# The port is published on every interface, not just loopback, because a phone
+# cannot reach 127.0.0.1 on another machine. That is what makes
+# http://<computer-LAN-IP>:8080 work from the phone. Only do this on a trusted
+# network, and set RENDER_AUTH_MODE=token if other people share it.
+services:
+  renderer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: yokedin-renderer:local
+    container_name: yokedin-renderer
+    ports:
+      - "8080:8080"
+    environment:
+      # none  - no token; safe because the port is bound to loopback
+      # token - require Authorization: Bearer $RENDER_API_TOKEN
+      # firebase - verify Firebase ID tokens (needs RENDER_FIREBASE_PROJECT_ID)
+      RENDER_AUTH_MODE: "${RENDER_AUTH_MODE:-none}"
+      RENDER_API_TOKEN: "${RENDER_API_TOKEN:-}"
+      RENDER_FIREBASE_PROJECT_ID: "${RENDER_FIREBASE_PROJECT_ID:-}"
+      RENDER_MAX_CONCURRENCY: "${RENDER_MAX_CONCURRENCY:-2}"
+      RENDER_MAX_QUEUE: "${RENDER_MAX_QUEUE:-50}"
+      RENDER_JOB_RETENTION_HOURS: "${RENDER_JOB_RETENTION_HOURS:-24}"
+      RENDER_MAX_UPLOAD_MB: "${RENDER_MAX_UPLOAD_MB:-64}"
+      RENDER_MAX_DOWNLOAD_MB: "${RENDER_MAX_DOWNLOAD_MB:-32}"
+      RENDER_CORS_ORIGINS: "${RENDER_CORS_ORIGINS:-*}"
+      RENDER_LOG_LEVEL: "${RENDER_LOG_LEVEL:-info}"
+    volumes:
+      - render-data:/data
+    restart: unless-stopped
+
+volumes:
+  render-data:
