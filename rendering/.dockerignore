@@ -1,0 +1,19 @@
+# Keep the build context small and never ship local render output or secrets.
+data/
+output/
+out/
+*.mp4
+*.wav
+*.m4a
+*.log
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.gitignore
+README.md
+CLOUDFLARE.md

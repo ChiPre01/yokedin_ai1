@@ -1,0 +1,7 @@
+# Local Python environment and render output.
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+output/

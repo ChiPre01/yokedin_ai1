@@ -1,0 +1,133 @@
+// Deployment configuration for the isolated rendering service.
+//
+// This Worker is separate from yokedin-media-api. It uses its own D1 database,
+// its own R2 bucket and its own Container image built from ../../rendering.
+//
+// Before deploying, replace these placeholders:
+//   - D1 database_id: output of `npx wrangler d1 create yokedin-render-db`
+//   - R2 bucket_name: the bucket you want for rendering only
+//   - RENDER_ALLOWED_ORIGINS: your real Flutter Web origin(s)
+//   - FIREBASE_PROJECT_ID: only if it differs from the existing project
+//   - RENDER_DOWNLOAD_SIGNING_KEY: a Worker secret (never put it here)
+//   - Rate limiter namespace IDs: the five IDs below (8062101-8062105) are
+//     distinct positive integers and do not reuse 8062001 from
+//     yokedin-media-api, but account-wide uniqueness cannot be proven locally.
+//     Confirm in the Cloudflare dashboard that no other Worker or limiter in
+//     this account uses these five namespace IDs before deploying.
+//
+// Do not add the existing yokedin-media bucket or Worker routes here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yokedin-render-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "FIREBASE_PROJECT_ID": "yokedin-806c2",
+    "RENDER_SLOT_COUNT": "2",
+    "RENDER_INSTANCE_TYPE": "standard-2",
+    "RENDER_MAX_RENDER_SECONDS": "1800",
+    "RENDER_MP4_RETENTION_SECONDS": "7200",
+    "RENDER_DOWNLOAD_LEASE_SECONDS": "900",
+    "RENDER_MAX_UPLOAD_BYTES": "67108864",
+    "RENDER_MAX_MANIFEST_BYTES": "4194304",
+    "RENDER_ALLOWED_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080",
+    "RENDER_ALLOW_LOCALHOST_CORS": "true",
+    "RENDER_RATE_LIMIT_MODE": "production"
+  },
+  "ratelimits": [
+    {
+      "name": "RENDER_UPLOAD_RATE_LIMITER",
+      "namespace_id": "8062101",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    },
+    {
+      "name": "RENDER_RENDER_RATE_LIMITER",
+      "namespace_id": "8062102",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "RENDER_FILE_RATE_LIMITER",
+      "namespace_id": "8062103",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "RENDER_CONFIRM_RATE_LIMITER",
+      "namespace_id": "8062104",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "RENDER_GENERAL_RATE_LIMITER",
+      "namespace_id": "8062105",
+      "simple": {
+        "limit": 240,
+        "period": 60
+      }
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "RenderSlot",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "renderer": {
+          "dockerfile": "../../rendering/Dockerfile"
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RENDER_SLOT",
+        "class_name": "RenderSlot"
+      },
+      {
+        "name": "RENDER_COORDINATOR",
+        "class_name": "RenderCoordinator"
+      }
+    ]
+  },
+  "exports": {
+    "RenderSlot": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "RenderCoordinator": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "RENDER_DB",
+      "database_name": "yokedin-render-db",
+      "database_id": "a0ce35d8-02f8-4517-860b-1983184908c7",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "RENDER_BUCKET",
+      "bucket_name": "yokedin-render-media"
+    }
+  ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  }
+}
