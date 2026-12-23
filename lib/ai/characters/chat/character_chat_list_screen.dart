@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:yoked_in/ai/characters/calls/character_video_call_screen.dart';
-import 'package:yoked_in/ai/characters/calls/character_voice_call_screen.dart';
 import 'package:yoked_in/ai/characters/character_detail_screen.dart';
 import 'package:yoked_in/ai/characters/character_model.dart';
 import 'package:yoked_in/ai/characters/characters_screen.dart';
@@ -141,21 +139,9 @@ class _ConversationTile extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading:
-                    const Icon(Icons.forum_outlined, color: Colors.deepPurple),
+                leading: const Icon(Icons.forum_outlined, color: Colors.deepPurple),
                 title: const Text('Open Chat'),
                 onTap: () => Navigator.pop(sheetContext, 'chat'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.call_outlined, color: Colors.green),
-                title: const Text('Voice Call'),
-                onTap: () => Navigator.pop(sheetContext, 'voice_call'),
-              ),
-              ListTile(
-                leading:
-                    const Icon(Icons.videocam_outlined, color: Colors.blue),
-                title: const Text('Video Call'),
-                onTap: () => Navigator.pop(sheetContext, 'video_call'),
               ),
               ListTile(
                 leading: const Icon(Icons.info_outline, color: Colors.black87),
@@ -180,16 +166,6 @@ class _ConversationTile extends ConsumerWidget {
       NavigationHelper.push(
         context,
         CharacterChatScreen(characterId: conversation.characterId),
-      );
-    } else if (result == 'voice_call' && context.mounted) {
-      NavigationHelper.push(
-        context,
-        CharacterVoiceCallScreen(characterId: conversation.characterId),
-      );
-    } else if (result == 'video_call' && context.mounted) {
-      NavigationHelper.push(
-        context,
-        CharacterVideoCallScreen(characterId: conversation.characterId),
       );
     } else if (result == 'profile' && context.mounted) {
       NavigationHelper.push(

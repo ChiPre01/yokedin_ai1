@@ -1,0 +1,25 @@
+﻿{
+  "schemaVersion": 1,
+  "movieId": "docker-export-test",
+  "title": "Yoked In Docker Export Test",
+  "output": {
+    "width": 854,
+    "height": 480,
+    "fps": 24,
+    "videoBitrateKbps": 1000
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "title": "Docker Test Scene",
+      "description": "Testing local MP4 rendering",
+      "durationMs": 2000,
+      "camera": "still",
+      "transition": "cut"
+    }
+  ],
+  "subtitles": {
+    "enabled": false
+  },
+  "audio": {}
+}

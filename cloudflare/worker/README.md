@@ -20,10 +20,49 @@ rules, and scheduled cleanup remain in `src/index.js`.
 | `/ai/generate-meeting-minutes` | POST | Firebase ID token | Caller must belong to the private chat or group |
 | `/ai/smart-replies` | POST | Firebase ID token | Caller must belong to the private chat or group |
 | `/ai/transcribe` | POST | Firebase ID token | Reads the caller's own recording from R2 and returns its transcript |
+| `/zego/token` | POST | Firebase ID token | Short-lived ZEGO call token for browser (web) calling |
 
 AI endpoints accept JSON only. Request bodies are limited to 64 KB. AI
 endpoints do not write to Firestore. `/ai/transcribe` is the one AI route that
 reads from `MEDIA_BUCKET`; it never writes to it and never deletes anything.
+
+## Browser calling token
+
+`POST /zego/token` returns a ZEGO Token04 for the verified Firebase UID, so the
+web build can sign into ZEGO and join calls. The native app keeps using AppSign;
+the Web SDK refuses AppSign and only accepts a token. See
+`docs/WEB_CALLING.md` for the whole design.
+
+```json
+{
+  "appId": 2026811334,
+  "userId": "<verified Firebase UID>",
+  "token": "04...",
+  "expiresAt": 1764700000
+}
+```
+
+`ZEGO_SERVER_SECRET` (32 characters) is a Worker **secret** and must never be
+committed, logged or sent to a client:
+
+```bash
+npx wrangler secret put ZEGO_SERVER_SECRET --name yokedin-media-api
+```
+
+`ZEGO_APP_ID` is public and lives in `wrangler.jsonc`. Without the secret the
+route returns `503 ZEGO_NOT_CONFIGURED` with an empty error code block:
+
+```json
+{ "error": { "code": "ZEGO_NOT_CONFIGURED", "message": "..." } }
+```
+
+The token is minted for the authenticated user only, carries login and publish
+privileges but no room id (one browser session both receives invitations and
+joins whichever room an invitation names), and expires after one hour by
+default. `ZEGO_TOKEN_TTL_SECONDS` overrides the lifetime, clamped to 60 seconds
+through 24 hours. Token minting is limited to 40 requests per minute per user
+per isolate; unlike the AI limiter it never fails closed, because a broken
+limiter must not stop calls.
 
 ## Call recording transcription
 

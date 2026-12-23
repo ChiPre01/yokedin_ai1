@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:yoked_in/app_policies/terms_of_use.dart';
 import 'package:yoked_in/auth/auth_provider.dart';
 import 'package:yoked_in/auth/auth_services.dart';
 import 'package:yoked_in/auth/google_login_screen.dart';
 import 'package:yoked_in/auth/user_login_screen.dart';
 import 'package:yoked_in/helper/navigation_helper.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 import 'package:yoked_in/widgets/button.dart';
 import 'package:yoked_in/widgets/utilis.dart';
 
@@ -50,108 +52,161 @@ class SignupScreen extends ConsumerWidget {
     }
 
     double height = MediaQuery.of(context).size.height;
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: ListView(
           children: [
-            Container(
-              height: height / 2.4,
-              width: double.maxFinite,
-              decoration: BoxDecoration(),
-              child: Image.asset("images/yokedinB1.jpg", fit: BoxFit.cover),
+            Stack(
+              children: [
+                Container(
+                  height: height / 2.6,
+                  width: double.maxFinite,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: palette.heroGradient,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Image.asset(
+                    "assets/yokedinB1.jpg",
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    height: 80,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          palette.background.withValues(alpha: 0),
+                          palette.background,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            SizedBox(height: 20),
             Padding(
-              padding: EdgeInsets.all(15),
+              padding: const EdgeInsets.fromLTRB(22, 6, 22, 24),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    'Create your account',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.5,
+                      color: palette.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'It only takes a moment',
+                    style: TextStyle(fontSize: 13.5, color: palette.muted),
+                  ),
+                  const SizedBox(height: 22),
                   TextField(
                     autocorrect: false,
                     onChanged: (value) => formNotifer.updateName(value),
                     keyboardType: TextInputType.text,
                     decoration: InputDecoration(
-                      prefixIcon: Icon(Icons.person),
+                      prefixIcon: const Icon(Icons.person_outline, size: 20),
                       labelText: "Enter your name",
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.all(15),
                       errorText: formState.nameError,
                     ),
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 14),
                   TextField(
                     autocorrect: false,
                     onChanged: (value) => formNotifer.updateEmail(value),
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
-                      prefixIcon: Icon(Icons.email),
+                      prefixIcon: const Icon(Icons.mail_outline, size: 20),
                       labelText: "Enter your email",
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.all(15),
                       errorText: formState.emailError,
                     ),
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 14),
                   TextField(
                     autocorrect: false,
                     onChanged: (value) => formNotifer.updatePassword(value),
                     keyboardType: TextInputType.visiblePassword,
                     obscureText: formState.isPasswordHidden,
                     decoration: InputDecoration(
-                      prefixIcon: Icon(Icons.lock),
+                      prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       labelText: "Enter your password",
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.all(15),
                       errorText: formState.passwordError,
                       suffixIcon: IconButton(
                         onPressed: () => formNotifer.togglePasswordVisibility(),
                         icon: Icon(
                           formState.isPasswordHidden
-                              ? Icons.visibility_off
-                              : Icons.visibility,
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 20,
                         ),
                       ),
                     ),
                   ),
-                  SizedBox(height: 20),
+                  const SizedBox(height: 22),
                   formState.isLoading
-                      ? Center(child: CircularProgressIndicator())
+                      ? const Center(child: CircularProgressIndicator())
                       : MyButton(
                           onTab: formState.isFormValid ? sigup : null,
                           buttonText: "Sign Up",
                         ),
-                  SizedBox(height: 20),
+                  const SizedBox(height: 22),
                   Row(
                     children: [
-                      Expanded(
-                        child: Container(height: 1, color: Colors.black26),
+                      Expanded(child: Divider(color: palette.line)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'or',
+                          style: TextStyle(fontSize: 12, color: palette.muted),
+                        ),
                       ),
-                      Text(" or "),
-                      Expanded(
-                        child: Container(height: 1, color: Colors.black26),
-                      ),
+                      Expanded(child: Divider(color: palette.line)),
                     ],
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 18),
                   // for google auth
-                  GoogleLoginScreen(),
-                  SizedBox(height: 15),
-                  
+                  const GoogleLoginScreen(),
+                  const SizedBox(height: 6),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Spacer(),
-                      Text("Already have an account?"),
+                      Text(
+                        'Already have an account? ',
+                        style: TextStyle(fontSize: 13, color: palette.muted),
+                      ),
                       GestureDetector(
                         onTap: () {
-                          NavigationHelper.push(context, UserLoginScreen());
+                          NavigationHelper.push(context, const UserLoginScreen());
                         },
                         child: Text(
-                          "Login",
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                          'Login',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: context.colors.primary,
+                          ),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  const Center(child: TermsOfUse()),
                 ],
               ),
             ),

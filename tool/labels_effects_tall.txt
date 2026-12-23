@@ -1,0 +1,85 @@
+group	800,1300	1600x2600	0:00.00 / 0:12.19 Filters & effects
+button	26,27	40x40	Back to projects
+button	713,27	1335x53	Untitled project Saved · 1920×1080 · 30 fps
+button	1401,27	40x40	Undo
+button	1441,27	40x40	Redo
+button	1483,27	40x40	Projects
+button	1547,27	81x35	Export
+button	1574,77	40x40	Close panel
+button	456,2263	40x40	Start
+button	496,2263	40x40	Back 10s
+button	586,2263	40x40	Forward 10s
+button	626,2263	40x40	End
+button	796,2263	40x40	Split at playhead
+group	1427,1164	323x2119	LOOKS COLOUR Brightness 0.00 Contrast 0.30 Saturation -1.00 Exposure 0.00 Temperature 0.00 Tint 0.00 Highlights 0.00 Sha
+button	1297,160	65x35	Original
+button	1375,160	78x35	Cinematic
+button	1465,160	90x35	Golden hour
+button	1543,160	55x35	Arctic
+button	1310,201	89x35	Vintage film
+button	1383,201	45x35	Noir
+button	1436,201	49x35	Vivid
+button	1495,201	56x35	Faded
+button	1314,242	98x35	Teal & orange
+button	1409,242	81x35	Cyberpunk
+slider	1429,336	48x44	50%
+slider	1470,407	48x44	65%
+slider	1291,478	48x44	0%
+slider	1429,549	48x44	50%
+slider	1429,620	48x44	50%
+slider	1429,691	48x44	50%
+slider	1429,762	48x44	50%
+slider	1429,833	48x44	50%
+slider	1291,904	48x44	0%
+button	1540,962	97x48	Noir
+button	1291,1050	51x35	None
+button	1361,1050	77x35	Rectangle
+button	1441,1050	71x35	Rounded
+button	1510,1050	54x35	Circle
+button	1294,1091	59x35	Ellipse
+button	1352,1091	45x35	Star
+button	1407,1091	53x35	Heart
+button	1473,1091	67x35	Triangle
+slider	1431,1498	48x44	50%
+button	50,2319	79x33	Media
+button	137,2319	84x33	Effects
+button	239,2319	107x33	Transitions
+button	333,2319	69x33	Text
+button	412,2319	77x33	Audio
+button	508,2319	102x33	Animation
+button	602,2319	76x33	Tools
+button	675,2319	57x33	AI
+button	761,2319	103x33	Templates
+button	860,2319	85x33	Project
+button	949,2319	81x33	Export
+slider	79,2366	48x44	23%
+button	26,2366	32x32	Zoom out
+button	154,2366	32x32	Zoom in
+button	1502,2366	32x32	Marker at playhead
+button	1534,2366	32x32	Close gaps
+button	204,2366	60x27	Snap
+button	280,2366	81x27	Magnetic
+button	88,2444	40x40	Show menu
+button	88,2502	40x40	Show menu
+button	88,2560	40x40	Show menu
+button	88,2599	40x2	Show menu
+group	818,2402	1405x26	0:00 0:02 0:04 0:06 0:08 0:10 0:12 0:14 0:16
+group	244,2444	256x48	S2.jpg
+group	438,2444	133x48	4mp4.mp4
+group	701,2444	392x48	2mp4.mp4
+group	228,2560	224x48	Yoked In Studio Export Test Yoked In Studio Export Test
+group	224,2597	215x6	voice_1792597327646.wav
+group	224,2597	215x6	voice_copy.wav
+button	88,2672	40x40	Show menu
+button	1570,2366	40x40	Add a track
+text	28,2402	35x15	0:00.00
+text	36,2438	37x17	Video 1
+text	29,2452	24x14	Video
+text	35,2496	37x17	Overlay
+text	33,2510	31x14	Overlay
+text	28,2554	22x17	Text
+text	26,2568	18x14	Text
+text	27,2598	19x3	Audio 1
+text	27,2626	19x28	Audio
+text	27,2659	19x17	Audio 2
+text	27,2680	19x28	Audio

@@ -16,8 +16,12 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  // ZEGO_APP_ID is public (the browser needs it to build the Kit Token).
+  // ZEGO_SERVER_SECRET is a Worker SECRET and must never be put in this file:
+  //   npx wrangler secret put ZEGO_SERVER_SECRET --name yokedin-media-api
   "vars": {
-    "IMAGE_PROVIDER": "flux"
+    "IMAGE_PROVIDER": "flux",
+    "ZEGO_APP_ID": "2026811334"
   },
   "ai": {
     "binding": "AI"

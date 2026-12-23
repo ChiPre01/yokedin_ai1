@@ -14,6 +14,7 @@ import 'package:yoked_in/ai/characters/voice/character_voice_settings.dart';
 import 'package:yoked_in/ai/characters/voice/character_voice_sheet.dart';
 import 'package:yoked_in/services/cloudflare_media_service.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// How the user wants to build the character: words alone, or words plus a
 /// reference picture that the AI paints the portrait from.
@@ -443,15 +444,15 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
     final draft = _draft;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
-        title: const Text(
+        title:  Text(
           'Create character',
-          style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.text),
         ),
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme:  IconThemeData(color: AppColors.text),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -462,7 +463,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
             Text(
               'Describe who you want to create. Appearance, personality, how '
               'they speak, anything that matters to you.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 13, color: AppColors.muted),
             ),
           if (_isPhotoMode) ..._photoSection(),
           const SizedBox(height: 12),
@@ -476,12 +477,12 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
                       'slowly and teases gently.'
                   : 'e.g. A 25-year-old woman with braided hair, calm and '
                       'funny, speaks English with a warm voice, loves football.',
-              hintStyle: TextStyle(fontSize: 13, color: Colors.grey.shade400),
+              hintStyle: TextStyle(fontSize: 13, color: AppColors.muted),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
               filled: true,
-              fillColor: Colors.grey.shade50,
+              fillColor: AppColors.surfaceAlt,
             ),
           ),
           const SizedBox(height: 14),
@@ -562,7 +563,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
                         '${CharacterCategory.labelFor(_category)}',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey.shade600,
+                          color: AppColors.muted,
                         ),
                       ),
                     ],
@@ -652,10 +653,10 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
         decoration: BoxDecoration(
-          color: selected ? Colors.deepPurple.shade50 : Colors.grey.shade50,
+          color: selected ? AppColors.primary.withValues(alpha: 0.10) : AppColors.surfaceAlt,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? Colors.deepPurple.shade200 : Colors.grey.shade200,
+            color: selected ? AppColors.primary.withValues(alpha: 0.32) : AppColors.line,
           ),
         ),
         child: Column(
@@ -664,7 +665,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
               icon,
               size: 20,
               color:
-                  selected ? Colors.deepPurple.shade300 : Colors.grey.shade500,
+                  selected ? AppColors.primary.withValues(alpha: 0.55) : AppColors.muted,
             ),
             const SizedBox(height: 6),
             Text(
@@ -673,7 +674,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? Colors.deepPurple : Colors.grey.shade700,
+                color: selected ? AppColors.primary : AppColors.muted,
               ),
             ),
           ],
@@ -701,7 +702,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
                       : _uploading
                           ? 'Uploading your picture…'
                           : 'Picture ready. It stays private to you.',
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.muted),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -730,7 +731,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
       Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: Colors.deepPurple.shade50,
+          color: AppColors.primary.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
@@ -739,7 +740,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
             Icon(
               Icons.auto_awesome,
               size: 18,
-              color: Colors.deepPurple.shade300,
+              color: AppColors.primary.withValues(alpha: 0.55),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -751,7 +752,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.3,
-                  color: Colors.deepPurple.shade400,
+                  color: AppColors.primary,
                 ),
               ),
             ),
@@ -766,7 +767,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
       height: 96,
       width: 96,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(14),
       ),
       clipBehavior: Clip.antiAlias,
@@ -774,7 +775,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
           ? Icon(
               Icons.image_outlined,
               size: 36,
-              color: Colors.grey.shade400,
+              color: AppColors.muted,
             )
           : Stack(
               fit: StackFit.expand,
@@ -805,7 +806,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
       height: 96,
       width: 96,
       decoration: BoxDecoration(
-        color: Colors.deepPurple.shade50,
+        color: AppColors.primary.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(14),
       ),
       clipBehavior: Clip.antiAlias,
@@ -813,7 +814,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
           ? Icon(
               Icons.person_outline,
               size: 40,
-              color: Colors.deepPurple.shade200,
+              color: AppColors.primary.withValues(alpha: 0.32),
             )
           // Media is authenticated, so it must go through the same download
           // path as every other picture instead of Image.network.
@@ -823,7 +824,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
               error: Icon(
                 Icons.person_outline,
                 size: 40,
-                color: Colors.deepPurple.shade200,
+                color: AppColors.primary.withValues(alpha: 0.32),
               ),
             ),
     );
@@ -943,7 +944,7 @@ class _CreateCharacterScreenState extends ConsumerState<CreateCharacterScreen> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Colors.grey.shade600,
+              color: AppColors.muted,
             ),
           ),
           const SizedBox(height: 3),

@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:yoked_in/chat/chat_services.dart';
 import 'package:yoked_in/chat/model.dart';
 import 'package:yoked_in/chat/user_model.dart';
+import 'package:yoked_in/group_chat/group_chat_model.dart';
+import 'package:yoked_in/provider/group_chat_provider.dart';
 
 final chatServiceProvider = Provider<ChatService>((ref) => ChatService());
 
@@ -127,6 +129,42 @@ final chatsProvider =
       final service = ref.watch(chatServiceProvider);
       return ChatsNotifier(service);
     });
+
+// -------------------- UNREAD TOTALS (BADGES) --------------------
+
+/// How many messages still wait for the signed-in user.
+///
+/// [privateChats] and [teams] feed the bottom navigation bar, and [total] is
+/// what the Chat card on the home screen shows.
+class UnreadTotals {
+  final int privateChats;
+  final int teams;
+
+  const UnreadTotals({this.privateChats = 0, this.teams = 0});
+
+  int get total => privateChats + teams;
+}
+
+final unreadTotalsProvider = Provider<UnreadTotals>((ref) {
+  final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+  if (uid.isEmpty) return const UnreadTotals();
+
+  final chats = ref.watch(chatsProvider).value ?? const <ChatModel>[];
+  final groups = ref.watch(groupsProvider).value ?? const <GroupModel>[];
+
+  var privateUnread = 0;
+  for (final chat in chats) {
+    if (chat.lastSenderId == uid) continue;
+    privateUnread += chat.unreadCount[uid] ?? 0;
+  }
+
+  var teamUnread = 0;
+  for (final group in groups) {
+    teamUnread += group.getUnreadCount(uid);
+  }
+
+  return UnreadTotals(privateChats: privateUnread, teams: teamUnread);
+});
 
 // -------------------- SEARCH --------------------
 final searchQueryProvider = StateProvider<String>((ref) => '');

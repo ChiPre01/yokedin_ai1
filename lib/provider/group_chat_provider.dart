@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:yoked_in/chat/user_model.dart';
 import 'package:yoked_in/group_chat/group_chat_model.dart';
 import 'package:yoked_in/group_chat/group_chat_services.dart';
+import 'package:yoked_in/group_chat/group_schedule_models.dart';
 
 final groupChatServiceProvider = Provider<GroupChatService>(
   (ref) => GroupChatService(),
@@ -101,6 +102,35 @@ final groupStreamProvider = StreamProvider.family<GroupModel?, String>((
         if (!snapshot.exists) return null;
         return GroupModel.fromMap(snapshot.data()!);
       });
+});
+
+// -------------------- TEAM CALENDAR --------------------
+
+/// Every event of one team, earliest first.
+final groupRemindersProvider = StreamProvider.family<List<GroupReminder>, String>(
+  (ref, groupId) {
+    final service = ref.watch(groupChatServiceProvider);
+    return service.getReminders(groupId);
+  },
+);
+
+// -------------------- JOIN REQUESTS --------------------
+
+/// The open join requests of one team.
+final groupJoinRequestsProvider =
+    StreamProvider.family<List<GroupJoinRequest>, String>((ref, groupId) {
+      final service = ref.watch(groupChatServiceProvider);
+      return service.getJoinRequests(groupId);
+    });
+
+/// Teams to join that match the text in the search bar.
+final groupSearchProvider = FutureProvider.family<List<GroupModel>, String>((
+  ref,
+  query,
+) {
+  final service = ref.watch(groupChatServiceProvider);
+  if (query.trim().isEmpty) return Future.value(const <GroupModel>[]);
+  return service.searchGroups(query);
 });
 
 // ✅ Provider for available members to add (excludes current members and non-friends)

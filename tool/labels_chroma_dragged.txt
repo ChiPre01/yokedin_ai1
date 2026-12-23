@@ -1,0 +1,48 @@
+group	685,347	1370x693	0:00.00 / 1:04.03
+button	26,27	40x40	Back to projects
+button	598,27	1105x53	Chroma key edit Saved · 1080×1920 · 30 fps
+button	1171,27	40x40	Undo
+button	1211,27	40x40	Redo
+button	1253,27	40x40	Projects
+button	1317,27	81x35	Export
+button	515,356	40x40	Start
+button	555,356	40x40	Back 10s
+button	645,356	40x40	Forward 10s
+button	685,356	40x40	End
+button	855,356	40x40	Split at playhead
+button	50,412	79x33	Media
+button	137,412	84x33	Effects
+button	239,412	107x33	Transitions
+button	333,412	69x33	Text
+button	412,412	77x33	Audio
+button	508,412	102x33	Animation
+button	602,412	76x33	Tools
+button	675,412	57x33	AI
+button	761,412	103x33	Templates
+button	860,412	85x33	Project
+button	949,412	81x33	Export
+slider	79,459	48x44	23%
+button	26,459	32x32	Zoom out
+button	154,459	32x32	Zoom in
+button	1272,459	32x32	Marker at playhead
+button	1304,459	32x32	Close gaps
+button	204,459	60x27	Snap
+button	280,459	81x27	Magnetic
+button	88,537	40x40	Show menu
+button	88,595	40x40	Show menu
+button	88,653	40x40	Show menu
+button	88,692	40x2	Show menu
+button	743,495	1254x26	0:00 0:02 0:04 0:06 0:08 0:10 0:12 0:14 0:16 0:18 0:20 0:22 0:24 0:26 0:28 0:30 0:32 0:34 0:36 0:38 0:40 0:42 0:44 0:46 
+group	244,537	256x48	S2.jpg
+group	871,537	998x48	4mp4.mp4
+group	810,595	1120x48	4mp4.mp4
+button	1340,459	40x40	Add a track
+text	28,495	35x15	0:00.00
+text	36,531	37x17	Video 1
+text	29,545	24x14	Video
+text	35,589	37x17	Overlay
+text	33,603	31x14	Overlay
+text	28,647	22x17	Text
+text	26,661	18x14	Text
+text	27,691	19x3	Audio 1
+text	27,719	19x28	Audio

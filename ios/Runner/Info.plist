@@ -51,5 +51,17 @@
 	<string>Speech recognition is needed to talk directly with your AI characters during calls.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access is needed for video calls with your AI characters.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Movie Studio saves the animated movies you render to your Photos library.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Movie Studio adds its finished movies to a "Yoked In" album in your Photos library.</string>
+	<!-- The Movie Studio render service can run on the developer's own computer
+	     over plain HTTP on the local network. NSAllowsLocalNetworking permits
+	     that without disabling App Transport Security for the public internet. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

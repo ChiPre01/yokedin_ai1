@@ -9,6 +9,7 @@ import 'package:yoked_in/ai/characters/calls/speech_energy_tracker.dart';
 import 'package:yoked_in/ai/characters/expression/character_expression.dart';
 import 'package:yoked_in/ai/characters/character_model.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
 
 /// Full-screen AI Character Video Call screen with camera PiP.
@@ -117,6 +118,7 @@ class _CharacterVideoCallScreenState
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final characterAsync =
         ref.watch(characterStreamProvider(widget.characterId));
     final character = characterAsync.asData?.value;
@@ -147,7 +149,7 @@ class _CharacterVideoCallScreenState
         }
       },
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: palette.background,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -169,10 +171,10 @@ class _CharacterVideoCallScreenState
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.black.withValues(alpha: 0.75),
-                      Colors.transparent,
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.85),
+                      palette.background.withValues(alpha: 0.92),
+                      palette.background.withValues(alpha: 0.10),
+                      palette.background.withValues(alpha: 0.10),
+                      palette.background.withValues(alpha: 0.96),
                     ],
                     stops: const [0.0, 0.22, 0.65, 1.0],
                   ),
@@ -201,8 +203,7 @@ class _CharacterVideoCallScreenState
                     child: Row(
                       children: [
                         IconButton(
-                          icon:
-                              const Icon(Icons.arrow_back, color: Colors.white),
+                          icon: Icon(Icons.arrow_back, color: palette.text),
                           onPressed: () => callController.endCall(),
                         ),
                         const SizedBox(width: 8),
@@ -212,8 +213,8 @@ class _CharacterVideoCallScreenState
                             children: [
                               Text(
                                 characterName,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: palette.text,
                                   fontSize: 18,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -230,8 +231,7 @@ class _CharacterVideoCallScreenState
                                     Text(
                                       _formatDuration(callState.duration),
                                       style: TextStyle(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.6),
+                                        color: palette.muted,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -267,7 +267,7 @@ class _CharacterVideoCallScreenState
                         callState.voiceNotice!,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.55),
+                          color: palette.muted,
                           fontSize: 11.5,
                         ),
                       ),
@@ -283,7 +283,7 @@ class _CharacterVideoCallScreenState
                       child: Text(
                         callState.isMuted ? 'Muted' : 'Listening to you…',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: palette.muted,
                           fontSize: 13,
                         ),
                       ),
@@ -299,11 +299,9 @@ class _CharacterVideoCallScreenState
                     ),
                     margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.6),
+                      color: palette.surface.withValues(alpha: 0.94),
                       borderRadius: BorderRadius.circular(32),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.15),
-                      ),
+                      border: Border.all(color: palette.line),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -339,8 +337,10 @@ class _CharacterVideoCallScreenState
                         _VideoCallActionButton(
                           icon: Icons.call_end,
                           label: 'End',
-                          backgroundColor: Colors.redAccent.shade400,
-                          iconColor: Colors.white,
+                          backgroundColor: palette.danger,
+                          iconColor: palette.isDark
+                              ? const Color(0xFF1A0A0A)
+                              : Colors.white,
                           onTap: () => callController.endCall(),
                         ),
                       ],
@@ -377,20 +377,21 @@ class _CharacterBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = character;
 
+    final scheme = context.colors;
     final fallback = Center(
       child: Container(
         height: 140,
         width: 140,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.deepPurple.shade900,
+          color: scheme.primary,
           shape: BoxShape.circle,
         ),
         child: Text(
           characterName.isNotEmpty ? characterName[0].toUpperCase() : 'AI',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 48,
-            color: Colors.white,
+            color: scheme.onPrimary,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -422,7 +423,7 @@ class _CharacterBackdrop extends StatelessWidget {
             Container(
               decoration: BoxDecoration(
                 border: Border.all(
-                  color: Colors.deepPurpleAccent.withValues(alpha: 0.4),
+                  color: context.colors.primary.withValues(alpha: 0.45),
                   width: 6,
                 ),
               ),
@@ -440,28 +441,29 @@ class _VideoCallStatusIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color dotColor = Colors.tealAccent;
+    final palette = context.palette;
+    Color dotColor = palette.success;
     String text = 'Connected';
 
     switch (status) {
       case CharacterCallStatus.connecting:
-        dotColor = Colors.orangeAccent;
+        dotColor = palette.warning;
         text = 'Connecting…';
         break;
       case CharacterCallStatus.listening:
-        dotColor = Colors.tealAccent;
+        dotColor = palette.success;
         text = 'Listening…';
         break;
       case CharacterCallStatus.thinking:
-        dotColor = Colors.amberAccent;
+        dotColor = palette.warning;
         text = 'Thinking…';
         break;
       case CharacterCallStatus.speaking:
-        dotColor = Colors.deepPurpleAccent.shade100;
+        dotColor = context.colors.primary;
         text = 'Speaking…';
         break;
       case CharacterCallStatus.ended:
-        dotColor = Colors.grey;
+        dotColor = palette.muted;
         text = 'Ended';
         break;
     }
@@ -481,7 +483,7 @@ class _VideoCallStatusIndicator extends StatelessWidget {
         Text(
           text,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.8),
+            color: palette.muted,
             fontSize: 12,
           ),
         ),
@@ -509,11 +511,12 @@ class _VideoCallActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final bgColor = backgroundColor ??
         (isActive
-            ? Colors.white.withValues(alpha: 0.3)
-            : Colors.white.withValues(alpha: 0.12));
-    final iColor = iconColor ?? Colors.white;
+            ? context.colors.primary.withValues(alpha: 0.20)
+            : palette.surfaceAlt);
+    final iColor = iconColor ?? palette.text;
 
     return InkWell(
       borderRadius: BorderRadius.circular(28),
@@ -536,7 +539,7 @@ class _VideoCallActionButton extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.8),
+                color: palette.muted,
                 fontSize: 11,
               ),
             ),

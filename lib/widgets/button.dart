@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
+/// The main action button. It takes its colours from the selected theme.
 class MyButton extends StatelessWidget {
   final VoidCallback? onTab;
   final String buttonText;
@@ -8,28 +10,24 @@ class MyButton extends StatelessWidget {
     super.key,
     required this.onTab,
     required this.buttonText,
-    this.color = Colors.blueAccent,
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.maxFinite,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          backgroundColor: color,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
+      child: FilledButton(
+        style: color == null
+            ? null
+            : FilledButton.styleFrom(backgroundColor: color),
         onPressed: onTab,
         child: Text(
           buttonText,
-          style: const TextStyle(
-            fontSize: 18,
+          style: TextStyle(
+            fontSize: 15.5,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
+            color: context.colors.onPrimary,
           ),
         ),
       ),

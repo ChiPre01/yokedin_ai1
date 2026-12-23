@@ -12,6 +12,11 @@ final charactersStreamProvider = StreamProvider<List<AiCharacter>>((ref) {
   return ref.watch(charactersServiceProvider).watchCharacters();
 });
 
+/// Characters other creators have chosen to share, for the Discover feed.
+final discoverCharactersProvider = StreamProvider<List<AiCharacter>>((ref) {
+  return ref.watch(charactersServiceProvider).watchDiscover();
+});
+
 /// One character, kept live so an edit or a new portrait appears immediately.
 final characterStreamProvider =
     StreamProvider.family<AiCharacter?, String>((ref, characterId) {
@@ -52,6 +57,75 @@ class CharactersService {
         return characters;
       },
     );
+  }
+
+  /// Every character any creator has marked public.
+  ///
+  /// The query filters on one field and sorting happens here, so no composite
+  /// index is needed. A document without a `visibility` field is private and
+  /// never appears here, which is why old characters stay hidden until their
+  /// owner shares them.
+  Stream<List<AiCharacter>> watchDiscover() {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isEmpty) return Stream.value(const <AiCharacter>[]);
+
+    return _characters.where('visibility', isEqualTo: 'public').snapshots().map(
+      (snapshot) {
+        final characters = snapshot.docs
+            .map(AiCharacter.fromDoc)
+            // A shared character is only useful if it still has an identity to
+            // show; skip half-written documents instead of blank cards.
+            .where((character) => character.name.trim().isNotEmpty)
+            .toList()
+          ..sort((a, b) {
+            final aTime = a.updatedAt ??
+                a.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            final bTime = b.updatedAt ??
+                b.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            return bTime.compareTo(aTime);
+          });
+        return characters;
+      },
+    );
+  }
+
+  /// Shares a character to Discover, or takes it back.
+  ///
+  /// Only the owner can do this: Firestore rules keep other creators out of
+  /// the document, and the UI only offers it on the owner's own screen.
+  Future<void> setVisibility(String characterId, bool shared) {
+    return updateCharacter(characterId, {
+      'visibility': shared ? 'public' : 'private',
+      'sharedAt': shared ? FieldValue.serverTimestamp() : FieldValue.delete(),
+    });
+  }
+
+  /// Copies a shared character into the signed-in creator's own collection.
+  ///
+  /// The copy is private, owned by the current user, and starts without the
+  /// original owner's reference photos: the portrait is reused through its
+  /// existing URL, but the private source pictures are not copied.
+  Future<String> addFromDiscover(AiCharacter source) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isEmpty) {
+      throw StateError('Sign in to add a character to your collection.');
+    }
+
+    final doc = _characters.doc();
+    final data = Map<String, dynamic>.from(source.toMap())
+      ..['ownerUid'] = uid
+      ..['visibility'] = 'private'
+      ..['referenceKeys'] = const <String>[]
+      ..['portraitReferenceKeys'] = const <String>[]
+      ..['sharedFromCharacterId'] = source.id
+      ..['sharedFromUid'] = source.ownerUid
+      ..['createdAt'] = FieldValue.serverTimestamp()
+      ..['updatedAt'] = FieldValue.serverTimestamp();
+
+    await doc.set(data);
+    return doc.id;
   }
 
   Stream<AiCharacter?> watchCharacter(String characterId) {

@@ -6,7 +6,10 @@
 
 <uses-permission android:name="android.permission.RECORD_AUDIO" />
 <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+<!-- Movie Studio saves finished MP4s into Movies/Yoked In. Android 10+ uses
+     MediaStore and needs no permission, so this is capped at the last release
+     that required it. -->
+<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 <uses-permission android:name="android.permission.CAMERA" />
 
@@ -82,6 +85,12 @@
         </intent>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- Android 11+ package visibility: without this the app cannot see
+             the device text-to-speech engines, so Movie Studio cannot write
+             the spoken dialogue to a file and every export is silent. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 </manifest>

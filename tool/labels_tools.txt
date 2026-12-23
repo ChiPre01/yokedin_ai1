@@ -1,0 +1,137 @@
+flt-semantics	750,500	1500x1000	
+flt-semantics	750,500	1500x1000	
+flt-semantics	750,500	1500x1000	
+flt-semantics	750,500	1500x1000	
+group	750,500	1500x1000	0:00.00 / 0:12.19 Tools
+button	26,27	40x40	Back to projects
+button	663,27	1235x53	Untitled project Saved · 1920×1080 · 30 fps
+button	1301,27	40x40	Undo
+button	1341,27	40x40	Redo
+button	1383,27	40x40	Projects
+button	1447,27	81x35	Export
+button	1474,77	40x40	Close panel
+button	406,663	40x40	Start
+button	446,663	40x40	Back 10s
+button	491,663	42x42	
+button	536,663	40x40	Forward 10s
+button	576,663	40x40	End
+button	746,663	40x40	Split at playhead
+flt-semantics	1327,397	347x594	
+group	1327,397	347x594	
+group	1327,352	323x495	TIMELINE TOOLS Delete SHAPES STICKERS
+button	1200,160	70x35	Split
+button	1292,160	97x35	Duplicate
+button	1387,160	79x35	Group
+button	1218,203	107x35	Close gaps
+button	1204,278	77x35	Rectangle
+button	1296,278	94x35	Rounded box
+button	1376,278	54x35	Circle
+button	1442,278	67x35	Triangle
+button	1187,319	45x35	Star
+button	1242,319	53x35	Heart
+button	1302,319	55x35	Arrow
+button	1358,319	45x35	Line
+button	1217,360	104x35	Speech bubble
+button	1186,434	42x42	⭐
+button	1234,434	42x42	🔥
+button	1282,434	42x42	❤️
+button	1330,434	42x42	😂
+button	1378,434	42x42	👏
+button	1426,434	42x42	✨
+button	1186,482	42x42	🎬
+button	1234,482	42x42	🎵
+button	1282,482	42x42	☀️
+button	1330,482	42x42	🌙
+button	1378,482	42x42	⚡
+button	1426,482	42x42	💯
+button	1186,530	42x42	🙌
+button	1234,530	42x42	😎
+button	1282,530	42x42	🥳
+button	1330,530	42x42	💫
+button	1378,530	42x42	🌊
+button	1426,530	42x42	🍀
+button	1186,578	42x42	🎯
+button	1234,578	42x42	🚀
+flt-semantics	750,719	1500x47	
+group	750,719	1500x47	
+button	50,719	79x33	Media
+button	137,719	84x33	Effects
+button	239,719	107x33	Transitions
+button	333,719	69x33	Text
+button	412,719	77x33	Audio
+button	508,719	102x33	Animation
+button	602,719	76x33	Tools
+button	675,719	57x33	AI
+button	761,719	103x33	Templates
+button	860,719	85x33	Project
+button	949,719	81x33	Export
+flt-semantics	77,766	48x48	
+slider	79,766	48x44	23%
+button	26,766	32x32	Zoom out
+button	154,766	32x32	Zoom in
+button	1402,766	32x32	Marker at playhead
+button	1434,766	32x32	Close gaps
+button	204,766	60x27	Snap
+button	280,766	81x27	Magnetic
+group	750,895	1500x211	
+flt-semantics	27,802	35x14	
+flt-semantics	36,837	37x16	
+flt-semantics	29,852	24x13	
+flt-semantics	36,895	37x16	
+flt-semantics	33,910	31x13	
+flt-semantics	28,953	22x16	
+flt-semantics	26,968	18x13	
+flt-semantics	27,998	19x3	
+button	61,835	14x14	
+button	61,853	13x13	
+button	61,893	14x14	
+button	61,911	13x13	
+button	61,951	14x14	
+button	61,969	13x13	
+button	88,844	40x40	Show menu
+button	88,902	40x40	Show menu
+button	88,960	40x40	Show menu
+button	88,999	40x2	Show menu
+group	808,895	1384x211	
+button	808,802	1384x26	0:00 0:02 0:04 0:06 0:08 0:10 0:12 0:14 0:16
+group	244,844	256x48	S2.jpg
+flt-semantics	121,844	10x48	
+flt-semantics	367,844	10x48	
+group	438,844	133x48	4mp4.mp4
+flt-semantics	377,844	10x48	
+flt-semantics	500,844	10x48	
+group	701,844	392x48	2mp4.mp4
+flt-semantics	510,844	10x48	
+flt-semantics	892,844	10x48	
+group	228,960	224x48	Yoked In Studio Export Test Yoked In Studio Export Test
+flt-semantics	121,960	10x48	
+flt-semantics	335,960	10x48	
+group	224,997	215x6	voice_1792597327646.wav
+flt-semantics	121,997	10x6	
+flt-semantics	326,997	10x6	
+group	224,997	215x6	voice_copy.wav
+flt-semantics	121,997	10x6	
+flt-semantics	326,997	10x6	
+flt-semantics	27,1026	19x26	
+button	43,1009	14x14	
+button	43,1027	13x13	
+button	59,1018	18x14	
+flt-semantics	27,1059	19x16	
+flt-semantics	27,1080	19x26	
+button	43,1063	14x14	
+button	43,1081	13x13	
+button	59,1072	18x14	
+button	88,1072	40x40	Show menu
+button	1470,766	40x40	Add a track
+flt-semantics	750,500	1500x1000	
+text	28,802	35x15	0:00.00
+text	36,838	37x17	Video 1
+text	29,852	24x14	Video
+text	35,896	37x17	Overlay
+text	33,910	31x14	Overlay
+text	28,954	22x17	Text
+text	26,968	18x14	Text
+text	27,998	19x3	Audio 1
+text	27,1026	19x28	Audio
+text	27,1059	19x17	Audio 2
+text	27,1080	19x28	Audio

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:yoked_in/app_policies/terms_of_use.dart';
 import 'package:yoked_in/auth/auth_provider.dart';
 import 'package:yoked_in/auth/auth_services.dart';
 import 'package:yoked_in/auth/google_login_screen.dart';
 import 'package:yoked_in/auth/sign_up_screen.dart';
 import 'package:yoked_in/helper/navigation_helper.dart';
 import 'package:yoked_in/other_screens/home_screen.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 import 'package:yoked_in/widgets/button.dart';
 import 'package:yoked_in/widgets/utilis.dart';
 
@@ -42,94 +44,155 @@ class UserLoginScreen extends ConsumerWidget {
       }
     }
 
+    final palette = context.palette;
+
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SingleChildScrollView(
         child: Column(
           children: [
-            SizedBox(
-              height: height / 2.1,
-              width: double.maxFinite,
-              child: Image.asset("images/yokedinB2.jpg", fit: BoxFit.cover),
+            Stack(
+              children: [
+                Container(
+                  height: height / 2.2,
+                  width: double.maxFinite,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: palette.heroGradient,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Image.asset(
+                    "assets/yokedinB2.jpg",
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    height: 90,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          palette.background.withValues(alpha: 0),
+                          palette.background,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             Padding(
-              padding: EdgeInsets.all(15),
+              padding: const EdgeInsets.fromLTRB(22, 6, 22, 24),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    'Welcome back',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.5,
+                      color: palette.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Sign in to continue to Yoked In',
+                    style: TextStyle(fontSize: 13.5, color: palette.muted),
+                  ),
+                  const SizedBox(height: 22),
                   TextField(
                     autocorrect: false,
                     onChanged: (value) => formNotifer.updateEmail(value),
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
-                      prefixIcon: Icon(Icons.email),
+                      prefixIcon: const Icon(Icons.mail_outline, size: 20),
                       labelText: "Enter your email",
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.all(15),
                       errorText: formState.emailError,
                     ),
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 14),
                   TextField(
                     autocorrect: false,
                     onChanged: (value) => formNotifer.updatePassword(value),
                     keyboardType: TextInputType.visiblePassword,
                     obscureText: formState.isPasswordHidden,
                     decoration: InputDecoration(
-                      prefixIcon: Icon(Icons.lock),
+                      prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       labelText: "Enter your password",
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.all(15),
                       errorText: formState.passwordError,
                       suffixIcon: IconButton(
                         onPressed: () => formNotifer.togglePasswordVisibility(),
                         icon: Icon(
                           formState.isPasswordHidden
-                              ? Icons.visibility_off
-                              : Icons.visibility,
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 20,
                         ),
                       ),
                     ),
                   ),
-                  SizedBox(height: 20),
+                  const SizedBox(height: 22),
                   formState.isLoading
-                      ? Center(child: CircularProgressIndicator())
+                      ? const Center(child: CircularProgressIndicator())
                       : MyButton(
                           onTab: formState.isFormValid ? login : null,
-
                           buttonText: "Login",
                         ),
-                  SizedBox(height: 20),
+                  const SizedBox(height: 22),
                   Row(
                     children: [
                       Expanded(
-                        child: Container(height: 1, color: Colors.black26),
+                        child: Divider(color: palette.line),
                       ),
-                      Text(" or "),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'or',
+                          style: TextStyle(fontSize: 12, color: palette.muted),
+                        ),
+                      ),
                       Expanded(
-                        child: Container(height: 1, color: Colors.black26),
+                        child: Divider(color: palette.line),
                       ),
                     ],
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 18),
                   // for google auth
-                  GoogleLoginScreen(),
-                  SizedBox(height: 15),
-
+                  const GoogleLoginScreen(),
+                  const SizedBox(height: 6),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Spacer(),
-                      Text("Don't have an account? "),
+                      Text(
+                        "Don't have an account? ",
+                        style: TextStyle(fontSize: 13, color: palette.muted),
+                      ),
                       GestureDetector(
                         onTap: () {
-                          NavigationHelper.push(context, SignupScreen());
+                          NavigationHelper.push(context, const SignupScreen());
                         },
                         child: Text(
-                          "SignUp",
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                          "Sign up",
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: context.colors.primary,
+                          ),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  const Center(child: TermsOfUse()),
                 ],
               ),
             ),

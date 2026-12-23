@@ -31,8 +31,27 @@
 
   <title>yoked_in</title>
   <link rel="manifest" href="manifest.json">
+  <script src="studio_media_bridge.js"></script>
+  <script src="render_download_bridge.js"></script>
+  <!--
+    Browser calling bridge. The ZEGO SDK scripts are deferred to the end of
+    <body>: they touch the DOM while they initialise, and running them in <head>
+    (before <body> exists) aborts the Call Kit bundle so its global never
+    appears. The bridge only defines functions here, so it is safe in <head>.
+  -->
+  <script src="zego_call_bridge.js"></script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
+  <!--
+    ZIM is loaded before the Call Kit because the kit installs it as an
+    invitation plugin. Both are only used on the web; the Android and iOS
+    builds keep using the native ZEGO SDK.
+  -->
+  <script defer src="https://unpkg.com/zego-zim-web@2.9.0/index.js"></script>
+  <script
+    defer
+    src="https://unpkg.com/@zegocloud/zego-uikit-prebuilt/zego-uikit-prebuilt.js"
+  ></script>
 </body>
 </html>

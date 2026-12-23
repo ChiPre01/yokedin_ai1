@@ -1,0 +1,6 @@
+2026/11/23-10:32:09.220 261c Reusing MANIFEST C:\Users\USER\Desktop\yoked_in\tool\profile_frame\Default\shared_proto_db/MANIFEST-000001
+2026/11/23-10:32:09.220 261c Recovering log #3
+2026/11/23-10:32:09.223 261c Reusing old log C:\Users\USER\Desktop\yoked_in\tool\profile_frame\Default\shared_proto_db/000003.log 
+2026/11/23-10:32:09.568 14f8 Level-0 table #5: started
+2026/11/23-10:32:09.716 14f8 Level-0 table #5: 130891 bytes OK
+2026/11/23-10:32:09.765 14f8 Delete type=0 #3

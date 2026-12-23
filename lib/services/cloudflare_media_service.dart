@@ -200,17 +200,33 @@ class CloudflareMediaService {
   /// Character reference photo:
   /// uploadFile(file, purpose: 'character', characterId: characterId)
   ///
+  /// Movie Studio scene reference (a downscaled character portrait):
+  /// uploadFile(file, purpose: 'movie', movieId: movieId)
   Future<Map<String, dynamic>> uploadFile(
     XFile file, {
     String purpose = 'profile',
     String? chatId,
     String? groupId,
     String? characterId,
+    String? movieId,
     String? category,
     String? contentTypeOverride,
   }) async {
-    if (!['profile', 'chat', 'group', 'character'].contains(purpose)) {
+    if (!['profile', 'chat', 'group', 'character', 'movie']
+        .contains(purpose)) {
       throw CloudflareMediaException('Invalid media purpose.');
+    }
+
+    if (purpose == 'movie' && (movieId == null || movieId.trim().isEmpty)) {
+      throw CloudflareMediaException(
+        'A movie ID is required for movie reference pictures.',
+      );
+    }
+
+    if (purpose != 'movie' && movieId != null) {
+      throw CloudflareMediaException(
+        'A movie ID can only be used for movie reference pictures.',
+      );
     }
 
     if (purpose == 'character' &&
@@ -263,7 +279,14 @@ class CloudflareMediaService {
       throw CloudflareMediaException('Invalid media category.');
     }
 
-    if (mediaCategory != inferredCategory) {
+    // A voice note is an audio file. The two categories share the same file
+    // types, so either label is accepted for audio.
+    final audioLabels = {'voice', 'audio'};
+    final categoryMatches = mediaCategory == inferredCategory ||
+        (audioLabels.contains(mediaCategory) &&
+            audioLabels.contains(inferredCategory));
+
+    if (!categoryMatches) {
       throw CloudflareMediaException(
         'The selected media category does not match the file type.',
       );
@@ -311,6 +334,7 @@ class CloudflareMediaService {
       if (chatId != null) 'X-Chat-Id': chatId,
       if (groupId != null) 'X-Group-Id': groupId,
       if (characterId != null) 'X-Character-Id': characterId,
+      if (movieId != null) 'X-Movie-Id': movieId,
     });
 
     request.bodyBytes = bytes;

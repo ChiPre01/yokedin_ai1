@@ -44,7 +44,7 @@ class GeminiService {
   }) async {
     if (!AIConfig.hasGeminiKey) {
       throw Exception(
-        'Gemini API key is not configured. Please add your free Google AI Studio key in AIConfig.geminiApiKey.',
+        'The AI service key is not configured.',
       );
     }
 
@@ -233,7 +233,7 @@ $rawContent
   }) async {
     if (!AIConfig.hasGeminiKey) {
       throw Exception(
-        'Gemini API key is not configured. Please add your key in AIConfig.geminiApiKey.',
+        'The AI service key is not configured.',
       );
     }
 
@@ -419,15 +419,15 @@ Provide 3 quick reply options formatted as a JSON array of strings.
     }
 
     if (code == 401 || code == 403) {
-      return 'Invalid or unauthorized Gemini API key ($code). Please check your key in settings.';
+      return 'The AI service key was rejected ($code). Please try again later.';
     } else if (code == 404) {
       return 'Model or endpoint not found ($code): $apiMessage';
     } else if (code == 429) {
       return 'Rate limit exceeded ($code). The free quota limit has been reached; please retry shortly.';
     } else if (code >= 500) {
-      return 'Google AI service temporarily unavailable ($code). Please try again in a few moments.';
+      return 'The AI service is temporarily unavailable ($code). Please try again in a few moments.';
     }
 
-    return 'Gemini API Error ($code): $apiMessage';
+    return 'AI service error ($code): $apiMessage';
   }
 }

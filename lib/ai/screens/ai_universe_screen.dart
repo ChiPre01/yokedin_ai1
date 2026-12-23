@@ -1,47 +1,79 @@
 import 'package:flutter/material.dart';
 import 'package:yoked_in/ai/characters/chat/character_chat_list_screen.dart';
 import 'package:yoked_in/ai/characters/characters_screen.dart';
+import 'package:yoked_in/ai/characters/discover_screen.dart';
+import 'package:yoked_in/ai/movies/screens/movie_studio_screen.dart';
 import 'package:yoked_in/helper/navigation_helper.dart';
+import 'package:yoked_in/theme/app_theme.dart';
+import 'package:yoked_in/theme/app_widgets.dart';
 
 /// Entry point of the AI Universe section.
 ///
-/// Characters and Interaction are active today; the other three pillars
-/// are shown as the plan they are, in the order they will be built.
+/// Characters and Interaction are active today; the other pillars are shown
+/// as the plan they are, in the order they will be built.
 class AiUniverseScreen extends StatelessWidget {
   const AiUniverseScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'AI Universe',
-          style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
-        ),
-        iconTheme: const IconThemeData(color: Colors.black87),
-      ),
+      backgroundColor: palette.background,
+      appBar: AppBar(title: const Text('AI Universe')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
         children: [
-          const Text(
-            'Create. Interact. Imagine. Produce.',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
+          GradientBanner(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      height: 42,
+                      width: 42,
+                      decoration: BoxDecoration(
+                        color: palette.onHero.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        Icons.auto_awesome,
+                        color: palette.onHero,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Create. Interact. Imagine. Produce.',
+                        style: TextStyle(
+                          fontSize: 17,
+                          height: 1.3,
+                          fontWeight: FontWeight.w700,
+                          color: palette.onHero,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'A world where you build AI characters and use them for '
+                  'company, learning, entertainment and content creation.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.45,
+                    color: palette.onHero.withValues(alpha: 0.86),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'A world where you build AI characters and use them for company, '
-            'learning, entertainment and content creation.',
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 22),
-          _AvailableTile(
+          const SizedBox(height: 24),
+          const SectionLabel('Build and talk'),
+          _UniverseTile(
             icon: Icons.person_pin_circle_outlined,
             title: 'Characters',
             description:
@@ -51,7 +83,7 @@ class AiUniverseScreen extends StatelessWidget {
                 NavigationHelper.push(context, const CharactersScreen()),
           ),
           const SizedBox(height: 12),
-          _AvailableTile(
+          _UniverseTile(
             icon: Icons.forum_outlined,
             title: 'Interaction',
             description:
@@ -62,44 +94,28 @@ class AiUniverseScreen extends StatelessWidget {
               const CharacterChatListScreen(),
             ),
           ),
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              Text(
-                'Coming next',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade600,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: Divider(color: Colors.grey.shade200)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const _PillarTile(
+          const SizedBox(height: 24),
+          const SectionLabel('Create and explore'),
+          _UniverseTile(
             icon: Icons.movie_creation_outlined,
-            title: 'Studios',
+            title: 'Storyteller Studio',
             description:
-                'Turn your characters into stories, dramas and short scenes, '
-                'then download them to your device.',
+                'Turn your characters into a short animated story: AI writes '
+                'the screenplay and scenes, then it is rendered on your own '
+                'device and saved to your gallery or downloads.',
+            onTap: () =>
+                NavigationHelper.push(context, const MovieStudioScreen()),
           ),
           const SizedBox(height: 12),
-          const _PillarTile(
-            icon: Icons.content_cut,
-            title: 'Creator Studio',
-            description:
-                'A CapCut-style editor for your own videos, rendered on your '
-                'device and saved straight to your gallery or downloads.',
-          ),
-          const SizedBox(height: 12),
-          const _PillarTile(
+          _UniverseTile(
             icon: Icons.explore_outlined,
             title: 'Discover',
             description:
-                'Browse and share characters with other creators in the '
-                'community.',
+                'Browse characters other creators have shared, and use any of '
+                'them as your own. Share a character from its own screen to '
+                'put it in front of the community.',
+            onTap: () =>
+                NavigationHelper.push(context, const DiscoverScreen()),
           ),
         ],
       ),
@@ -107,8 +123,8 @@ class AiUniverseScreen extends StatelessWidget {
   }
 }
 
-class _AvailableTile extends StatelessWidget {
-  const _AvailableTile({
+class _UniverseTile extends StatelessWidget {
+  const _UniverseTile({
     required this.icon,
     required this.title,
     required this.description,
@@ -122,130 +138,63 @@ class _AvailableTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.deepPurple.shade50,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Container(
-                height: 54,
-                width: 54,
-                decoration: BoxDecoration(
-                  color: Colors.deepPurple.shade100,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: Colors.deepPurple.shade400, size: 28),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black87,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            'Ready',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.deepPurple.shade400,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.3,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: Colors.deepPurple.shade200),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+    final palette = context.palette;
+    final scheme = context.colors;
 
-class _PillarTile extends StatelessWidget {
-  const _PillarTile({
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
+    return AppCard(
+      onTap: onTap,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: Colors.deepPurple.shade200, size: 24),
+          Container(
+            height: 50,
+            width: 50,
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: scheme.primary, size: 26),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black87,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: palette.text,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const AppPill(label: 'Ready', dense: true),
+                  ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
                   description,
                   style: TextStyle(
-                    fontSize: 13,
-                    height: 1.35,
-                    color: Colors.grey.shade600,
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: palette.muted,
                   ),
                 ),
               ],
             ),
+          ),
+          const SizedBox(width: 6),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Icon(Icons.chevron_right, color: palette.muted, size: 20),
           ),
         ],
       ),

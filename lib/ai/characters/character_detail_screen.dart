@@ -1,3 +1,4 @@
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yoked_in/ai/characters/calls/character_video_call_screen.dart';
@@ -11,6 +12,7 @@ import 'package:yoked_in/ai/characters/chat/character_chat_service.dart';
 import 'package:yoked_in/helper/navigation_helper.dart';
 import 'package:yoked_in/services/cloudflare_media_service.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// One character: its portrait, identity, and the actions that keep it alive
 /// (chat, regenerate the portrait, delete it).
@@ -26,7 +28,47 @@ class CharacterDetailScreen extends ConsumerStatefulWidget {
 
 class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
   bool _regenerating = false;
+  bool _sharing = false;
+  bool _saving = false;
   String? _error;
+
+  /// Shares the character to Discover, or takes it back out.
+  ///
+  /// The visibility flag lives on the character document, so a shared
+  /// character keeps working exactly as before for its owner.
+  Future<void> _toggleShare(AiCharacter character) async {
+    final shared = character.visibility == 'public';
+    setState(() => _sharing = true);
+    try {
+      await ref
+          .read(charactersServiceProvider)
+          .setVisibility(character.id, !shared);
+      if (!mounted) return;
+      setState(() => _sharing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            shared
+                ? '${character.name.isEmpty ? 'This character' : character.name} '
+                    'is private again and no longer in Discover.'
+                : '${character.name.isEmpty ? 'This character' : character.name} '
+                    'is now in Discover for other creators.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _sharing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sharing could not be changed. Check your connection and try again.',
+          ),
+        ),
+      );
+      debugPrint('Character sharing failed: $error');
+    }
+  }
 
   Future<void> _regeneratePortrait(AiCharacter character) async {
     setState(() {
@@ -97,6 +139,53 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
     }
   }
 
+  /// Saves the portrait to the device: the gallery on a phone, a normal
+  /// download on the web.
+  Future<void> _saveToDevice(AiCharacter character) async {
+    if (!character.hasPortrait) {
+      setState(() => _error = 'This character has no picture to save yet.');
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final bytes = await CloudflareMediaService.instance
+          .downloadMedia(character.imageUrl);
+      if (bytes.isEmpty) {
+        throw StateError('The picture is empty.');
+      }
+
+      final safeName = character.name.trim().isEmpty
+          ? 'character'
+          : character.name.trim().replaceAll(RegExp(r'[^\w\s-]'), '')
+              .replaceAll(RegExp(r'\s+'), '_');
+
+      await FileSaver.instance.saveAs(
+        name: safeName,
+        bytes: bytes,
+        fileExtension: 'png',
+        mimeType: MimeType.png,
+      );
+
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Character picture saved to this device.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The picture could not be saved to this device. Please try again.',
+          ),
+        ),
+      );
+      debugPrint('Character save failed: $error');
+    }
+  }
+
   Future<void> _delete(AiCharacter character) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -159,19 +248,42 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
     final character = ref.watch(characterStreamProvider(widget.characterId));
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme:  IconThemeData(color: AppColors.text),
         title: Text(
           character.asData?.value?.name ?? 'Character',
-          style: const TextStyle(
+          style:  TextStyle(
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: AppColors.text,
           ),
         ),
         actions: [
+          if (character.asData?.value != null)
+            IconButton(
+              tooltip: character.asData!.value!.visibility == 'public'
+                  ? 'Remove from Discover'
+                  : 'Share to Discover',
+              icon: _sharing
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      character.asData!.value!.visibility == 'public'
+                          ? Icons.public
+                          : Icons.public_off_outlined,
+                      color: character.asData!.value!.visibility == 'public'
+                          ? AppColors.primary.withValues(alpha: 0.55)
+                          : null,
+                    ),
+              onPressed: _sharing
+                  ? null
+                  : () => _toggleShare(character.asData!.value!),
+            ),
           if (character.asData?.value != null)
             IconButton(
               tooltip: 'Delete character',
@@ -207,7 +319,7 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
               height: 220,
               width: 220,
               child: Container(
-                color: Colors.grey.shade100,
+                color: AppColors.surfaceAlt,
                 child: character.hasPortrait
                     ? CloudflareMediaImage(
                         imageUrl: character.imageUrl,
@@ -224,10 +336,10 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
         Center(
           child: Text(
             character.name.isEmpty ? 'Unnamed character' : character.name,
-            style: const TextStyle(
+            style:  TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w600,
-              color: Colors.black87,
+              color: AppColors.text,
             ),
           ),
         ),
@@ -236,7 +348,7 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
           child: Text(
             '${CharacterRole.labelFor(character.role)} · '
             '${CharacterCategory.labelFor(character.category)}',
-            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 12.5, color: AppColors.muted),
           ),
         ),
         const SizedBox(height: 16),
@@ -325,6 +437,23 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _saving ? null : () => _saveToDevice(character),
+            icon: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.download_outlined, size: 18),
+            label: Text(
+              _saving ? 'Saving to this device…' : 'Save to my device',
+            ),
+          ),
+        ),
         const SizedBox(height: 20),
         _Section(title: 'Appearance', body: character.appearance),
         _Section(title: 'Personality', body: character.personality),
@@ -346,7 +475,7 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
         width: 96,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.deepPurple.shade50,
+          color: AppColors.primary.withValues(alpha: 0.10),
           shape: BoxShape.circle,
         ),
         child: Text(
@@ -354,7 +483,7 @@ class _CharacterDetailScreenState extends ConsumerState<CharacterDetailScreen> {
           style: TextStyle(
             fontSize: 38,
             fontWeight: FontWeight.w600,
-            color: Colors.deepPurple.shade200,
+            color: AppColors.primary.withValues(alpha: 0.32),
           ),
         ),
       ),
@@ -382,7 +511,7 @@ class _Section extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Colors.grey.shade600,
+              color: AppColors.muted,
             ),
           ),
           const SizedBox(height: 3),

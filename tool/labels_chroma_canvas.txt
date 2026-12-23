@@ -1,0 +1,7 @@
+flt-semantics	685,347	1370x693	Dialog
+button	685,397	640x64	Landscape · 1920×1080 YouTube, films, desktop · 30 fps
+button	685,461	640x64	Vertical · 1080×1920 Shorts, Reels, TikTok · 30 fps
+button	685,525	640x64	Square · 1080×1080 Feed posts · 30 fps
+button	685,589	640x64	Portrait 4:5 · 1080×1350 Instagram portrait · 30 fps
+button	685,653	640x64	4K landscape · 3840×2160 Large screens, 24 fps · 24 fps
+text	412,348	54x24	Canvas

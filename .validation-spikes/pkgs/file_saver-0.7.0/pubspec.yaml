@@ -1,0 +1,46 @@
+name: file_saver
+description: Save files from bytes, paths, streams, and URLs across Android, iOS, Web, Windows, macOS, and Linux.
+version: 0.7.0
+repository: https://github.com/incrediblezayed/file_saver
+homepage: https://hassanansari.dev
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  collection: ^1.19.1
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  http: ^1.6.0
+  meta: ^1.19.0
+  path_provider: ^2.1.5
+  web: ^1.1.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  path_provider_platform_interface: ^2.1.3
+  pigeon: ^29.0.2
+  plugin_platform_interface: ^2.1.8
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.incrediblezayed.file_saver
+        pluginClass: FileSaverPlugin
+      ios:
+        pluginClass: FileSaverPlugin
+      linux:
+        pluginClass: FileSaverPlugin
+      macos:
+        pluginClass: FileSaverPlugin
+      windows:
+        pluginClass: FileSaverPlugin
+      web:
+        pluginClass: FileSaverWeb
+        fileName: file_saver_web.dart

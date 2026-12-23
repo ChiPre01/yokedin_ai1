@@ -6,6 +6,7 @@ import 'package:yoked_in/ai/models/meeting_minutes_model.dart';
 import 'package:yoked_in/ai/screens/meeting_minutes_detail_screen.dart';
 import 'package:yoked_in/ai/services/meeting_minutes_service.dart';
 import 'package:yoked_in/ai/widgets/generate_minutes_ai_sheet.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 class MeetingMinutesListScreen extends ConsumerStatefulWidget {
   final String conversationId; // chatId or groupId
@@ -82,27 +83,27 @@ class _MeetingMinutesListScreenState
         ref.watch(meetingMinutesStreamProvider(widget.conversationId));
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0.5,
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme:  IconThemeData(color: AppColors.text),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+             Text(
               'Call Minutes',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                color: AppColors.text,
               ),
             ),
             Text(
               widget.conversationTitle,
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.grey.shade600,
+                color: AppColors.muted,
                 fontWeight: FontWeight.normal,
               ),
             ),
@@ -152,7 +153,7 @@ class _MeetingMinutesListScreenState
                 Text(
                   err.toString(),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
               ],
             ),
@@ -197,19 +198,19 @@ class _MeetingMinutesListScreenState
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
+             Text(
               'No Meeting Minutes Yet',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                color: AppColors.text,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Summaries, decisions, and action items from calls with ${widget.conversationTitle} will be saved and listed here automatically.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade600, height: 1.4),
+              style: TextStyle(fontSize: 14, color: AppColors.muted, height: 1.4),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
@@ -276,9 +277,9 @@ class _MeetingMinutesListScreenState
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: AppColors.line),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -314,10 +315,10 @@ class _MeetingMinutesListScreenState
                         minute.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style:  TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Colors.black87,
+                          color: AppColors.text,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -326,14 +327,14 @@ class _MeetingMinutesListScreenState
                           Icon(
                             Icons.access_time_rounded,
                             size: 13,
-                            color: Colors.grey.shade600,
+                            color: AppColors.muted,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             formattedDate,
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey.shade600,
+                              color: AppColors.muted,
                             ),
                           ),
                           if (minute.formattedDuration.isNotEmpty) ...[
@@ -344,14 +345,14 @@ class _MeetingMinutesListScreenState
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.grey.shade100,
+                                color: AppColors.surfaceAlt,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 minute.formattedDuration,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.grey.shade700,
+                                  color: AppColors.muted,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -364,7 +365,7 @@ class _MeetingMinutesListScreenState
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: Colors.grey.shade400,
+                  color: AppColors.muted,
                   size: 22,
                 ),
               ],
@@ -377,7 +378,7 @@ class _MeetingMinutesListScreenState
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13.5,
-                  color: Colors.grey.shade700,
+                  color: AppColors.muted,
                   height: 1.35,
                 ),
               ),

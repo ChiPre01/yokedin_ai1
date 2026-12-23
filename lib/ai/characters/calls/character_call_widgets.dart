@@ -2,6 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:yoked_in/ai/characters/calls/character_call_controller.dart';
 import 'package:yoked_in/ai/characters/character_model.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
 
 /// Animated concentric rings that pulse around the avatar during speech or listening.
@@ -58,15 +59,16 @@ class _ConcentricPulseRingsState extends State<ConcentricPulseRings>
 
   @override
   Widget build(BuildContext context) {
-    Color ringColor;
+    final palette = context.palette;
+    final Color ringColor;
     if (widget.status == CharacterCallStatus.speaking) {
-      ringColor = Colors.deepPurpleAccent;
+      ringColor = context.colors.primary;
     } else if (widget.status == CharacterCallStatus.listening) {
-      ringColor = Colors.tealAccent;
+      ringColor = palette.success;
     } else if (widget.status == CharacterCallStatus.thinking) {
-      ringColor = Colors.amberAccent;
+      ringColor = palette.warning;
     } else {
-      ringColor = Colors.white54;
+      ringColor = palette.muted;
     }
 
     return AnimatedBuilder(
@@ -136,15 +138,16 @@ class CallAvatar extends StatelessWidget {
         ? (value?.name ?? fallbackName).trim().substring(0, 1).toUpperCase()
         : 'AI';
 
+    final scheme = context.colors;
     final fallback = CircleAvatar(
       radius: size / 2,
-      backgroundColor: Colors.deepPurple.shade900,
+      backgroundColor: scheme.primary,
       child: Text(
         initials,
         style: TextStyle(
           fontSize: size * 0.38,
           fontWeight: FontWeight.w700,
-          color: Colors.white,
+          color: scheme.onPrimary,
         ),
       ),
     );
@@ -156,7 +159,7 @@ class CallAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: Colors.deepPurple.withValues(alpha: 0.4),
+            color: scheme.primary.withValues(alpha: 0.35),
             blurRadius: 28,
             spreadRadius: 4,
           ),
@@ -193,24 +196,25 @@ class CallCaptionsBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     String speakerLabel = '';
     String captionText = '';
-    Color accentColor = Colors.white70;
+    Color accentColor = palette.muted;
 
     if (status == CharacterCallStatus.speaking &&
         characterSubtitle.isNotEmpty) {
       speakerLabel = characterName;
       captionText = characterSubtitle;
-      accentColor = Colors.deepPurpleAccent.shade100;
+      accentColor = context.colors.primary;
     } else if (status == CharacterCallStatus.listening &&
         userTranscript.isNotEmpty) {
       speakerLabel = 'You';
       captionText = userTranscript;
-      accentColor = Colors.tealAccent;
+      accentColor = palette.success;
     } else if (status == CharacterCallStatus.thinking) {
       speakerLabel = characterName;
       captionText = 'Thinking…';
-      accentColor = Colors.amberAccent;
+      accentColor = palette.warning;
     } else if (status == CharacterCallStatus.connecting) {
       speakerLabel = 'Status';
       captionText = 'Calling $characterName…';
@@ -224,9 +228,9 @@ class CallCaptionsBanner extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.65),
+        color: palette.surface.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+        border: Border.all(color: palette.line),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -259,8 +263,8 @@ class CallCaptionsBanner extends StatelessWidget {
             captionText,
             maxLines: 4,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: palette.text,
               fontSize: 14,
               height: 1.35,
             ),

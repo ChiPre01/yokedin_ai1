@@ -1,0 +1,4 @@
+flt-semantics	685,347	280x200	Alert
+button	703,407	67x32	Cancel
+button	773,407	57x32	Done
+text	685,287	233x34	New Studio project

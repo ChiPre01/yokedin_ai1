@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:yoked_in/services/cloudflare_media_service.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
 import 'package:yoked_in/widgets/full_screen_image.dart';
 
@@ -13,10 +14,9 @@ class ViewUserProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
         title: const Text('Profile'),
       ),
       body: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -51,10 +51,10 @@ class ViewUserProfileScreen extends StatelessWidget {
                     onTap: photoUrl.isEmpty ? null : () => showFullScreenImage(photoUrl, context),
                     child: CircleAvatar(
                       radius: 64,
-                      backgroundColor: Colors.grey.shade200,
+                      backgroundColor: palette.surfaceAlt,
                       child: ClipOval(
                         child: photoUrl.isEmpty
-                            ? const SizedBox(width: 128, height: 128, child: Icon(Icons.person, size: 58, color: Colors.grey))
+                            ? SizedBox(width: 128, height: 128, child: Icon(Icons.person, size: 58, color: palette.muted))
                             : cloudflare
                                 ? CloudflareMediaImage(
                                     imageUrl: photoUrl,
@@ -62,7 +62,7 @@ class ViewUserProfileScreen extends StatelessWidget {
                                     height: 128,
                                     fit: BoxFit.cover,
                                     loading: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                    error: const Icon(Icons.person, size: 58, color: Colors.grey),
+                                    error: Icon(Icons.person, size: 58, color: palette.muted),
                                   )
                                 : Image.network(
                                     photoUrl,
@@ -70,7 +70,7 @@ class ViewUserProfileScreen extends StatelessWidget {
                                     height: 128,
                                     fit: BoxFit.cover,
                                     cacheWidth: avatarCacheWidth,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 58, color: Colors.grey),
+                                    errorBuilder: (_, __, ___) => Icon(Icons.person, size: 58, color: palette.muted),
                                   ),
                       ),
                     ),
@@ -78,9 +78,9 @@ class ViewUserProfileScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   Text(name?.isNotEmpty == true ? name! : 'No Name', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
                   const SizedBox(height: 6),
-                  Text(email?.isNotEmpty == true ? email! : 'No Email', style: const TextStyle(fontSize: 16, color: Colors.black54), textAlign: TextAlign.center),
+                  Text(email?.isNotEmpty == true ? email! : 'No email', style: TextStyle(fontSize: 15, color: palette.muted), textAlign: TextAlign.center),
                   const SizedBox(height: 6),
-                  Text('Joined ${joined == null ? 'Joined date not available' : '${_month(joined.month)} ${joined.day}, ${joined.year}'}', style: const TextStyle(fontSize: 15, color: Colors.black54), textAlign: TextAlign.center),
+                  Text('Joined ${joined == null ? 'Joined date not available' : '${_month(joined.month)} ${joined.day}, ${joined.year}'}', style: TextStyle(fontSize: 14, color: palette.muted), textAlign: TextAlign.center),
                 ],
               ),
             ),

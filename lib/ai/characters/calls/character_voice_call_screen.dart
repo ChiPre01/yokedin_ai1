@@ -4,6 +4,7 @@ import 'package:yoked_in/ai/characters/calls/character_call_controller.dart';
 import 'package:yoked_in/ai/characters/calls/character_call_widgets.dart';
 import 'package:yoked_in/ai/characters/calls/character_portrait_animator.dart';
 import 'package:yoked_in/ai/characters/characters_service.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// Full-screen AI Character Voice Call screen.
 class CharacterVoiceCallScreen extends ConsumerStatefulWidget {
@@ -38,22 +39,11 @@ class _CharacterVoiceCallScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
-        title: const Text(
-          'Type to your character',
-          style: TextStyle(color: Colors.white, fontSize: 16),
-        ),
+        title: const Text('Type to your character'),
         content: TextField(
           controller: _manualTextController,
           autofocus: true,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: 'Say something…',
-            hintStyle: TextStyle(color: Colors.grey.shade500),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.deepPurple.shade300),
-            ),
-          ),
+          decoration: const InputDecoration(hintText: 'Say something…'),
           onSubmitted: (val) {
             Navigator.pop(ctx);
             if (val.trim().isNotEmpty) {
@@ -64,11 +54,9 @@ class _CharacterVoiceCallScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child:
-                const Text('Cancel', style: TextStyle(color: Colors.white60)),
+            child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.deepPurple),
             onPressed: () {
               Navigator.pop(ctx);
               if (_manualTextController.text.trim().isNotEmpty) {
@@ -91,6 +79,7 @@ class _CharacterVoiceCallScreenState
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final characterAsync =
         ref.watch(characterStreamProvider(widget.characterId));
     final character = characterAsync.asData?.value;
@@ -122,7 +111,7 @@ class _CharacterVoiceCallScreenState
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0F0E17),
+        backgroundColor: palette.background,
         body: SafeArea(
           child: Column(
             children: [
@@ -133,7 +122,7 @@ class _CharacterVoiceCallScreenState
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white70),
+                      icon: Icon(Icons.arrow_back, color: palette.text),
                       onPressed: () => callController.endCall(),
                     ),
                     const SizedBox(width: 8),
@@ -143,8 +132,8 @@ class _CharacterVoiceCallScreenState
                         children: [
                           Text(
                             characterName,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: palette.text,
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
                             ),
@@ -157,7 +146,7 @@ class _CharacterVoiceCallScreenState
                               Text(
                                 _statusLabel(callState.status),
                                 style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.7),
+                                  color: palette.muted,
                                   fontSize: 12.5,
                                 ),
                               ),
@@ -167,7 +156,7 @@ class _CharacterVoiceCallScreenState
                                 Text(
                                   '·  ${_formatDuration(callState.duration)}',
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.5),
+                                    color: palette.muted,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -179,8 +168,7 @@ class _CharacterVoiceCallScreenState
                     ),
                     IconButton(
                       tooltip: 'Type message',
-                      icon: const Icon(Icons.keyboard_outlined,
-                          color: Colors.white70),
+                      icon: Icon(Icons.keyboard_outlined, color: palette.text),
                       onPressed: () => _showManualInputDialog(callController),
                     ),
                   ],
@@ -229,8 +217,7 @@ class _CharacterVoiceCallScreenState
                   child: Text(
                     callState.errorMessage!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Colors.amberAccent, fontSize: 12),
+                    style: TextStyle(color: palette.warning, fontSize: 12),
                   ),
                 )
               else if (callState.status == CharacterCallStatus.listening)
@@ -243,7 +230,7 @@ class _CharacterVoiceCallScreenState
                         : 'Listening to you… Speak naturally',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.5),
+                      color: palette.muted,
                       fontSize: 12.5,
                     ),
                   ),
@@ -257,8 +244,9 @@ class _CharacterVoiceCallScreenState
                     const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
                 margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: palette.surface,
                   borderRadius: BorderRadius.circular(32),
+                  border: Border.all(color: palette.line),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -279,7 +267,7 @@ class _CharacterVoiceCallScreenState
                         icon: Icons.pause_circle_outline,
                         label: 'Interrupt',
                         isActive: true,
-                        activeColor: Colors.deepPurpleAccent,
+                        activeColor: context.colors.primary,
                         onTap: () => callController.interrupt(),
                       )
                     else
@@ -296,8 +284,10 @@ class _CharacterVoiceCallScreenState
                     _CircleActionButton(
                       icon: Icons.call_end,
                       label: 'End',
-                      backgroundColor: Colors.redAccent.shade400,
-                      iconColor: Colors.white,
+                      backgroundColor: palette.danger,
+                      iconColor: palette.isDark
+                          ? const Color(0xFF1A0A0A)
+                          : Colors.white,
                       onTap: () => callController.endCall(),
                     ),
                   ],
@@ -333,22 +323,23 @@ class _StatusDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     Color color;
     switch (status) {
       case CharacterCallStatus.connecting:
-        color = Colors.orangeAccent;
+        color = palette.warning;
         break;
       case CharacterCallStatus.listening:
-        color = Colors.tealAccent;
+        color = palette.success;
         break;
       case CharacterCallStatus.thinking:
-        color = Colors.amberAccent;
+        color = palette.warning;
         break;
       case CharacterCallStatus.speaking:
-        color = Colors.deepPurpleAccent.shade100;
+        color = context.colors.primary;
         break;
       case CharacterCallStatus.ended:
-        color = Colors.grey;
+        color = palette.muted;
         break;
     }
 
@@ -391,11 +382,12 @@ class _CircleActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final bgColor = backgroundColor ??
         (isActive
-            ? (activeColor ?? Colors.white.withValues(alpha: 0.25))
-            : Colors.white.withValues(alpha: 0.12));
-    final iColor = iconColor ?? Colors.white;
+            ? (activeColor ?? context.colors.primary.withValues(alpha: 0.20))
+            : palette.surfaceAlt);
+    final iColor = iconColor ?? palette.text;
 
     return InkWell(
       borderRadius: BorderRadius.circular(32),
@@ -418,7 +410,7 @@ class _CircleActionButton extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.75),
+                color: palette.muted,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
               ),

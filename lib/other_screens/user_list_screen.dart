@@ -38,12 +38,9 @@ class _UsersListScreenState extends ConsumerState<UsersListScreen> {
     final searchQuery = ref.watch(searchQueryProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text('Build Connections'),
-        backgroundColor: Colors.white,
-        centerTitle: true,
+        title: const Text('Build connections'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: Padding(
@@ -61,9 +58,6 @@ class _UsersListScreenState extends ConsumerState<UsersListScreen> {
                         icon: const Icon(Icons.clear),
                       )
                     : null,
-                border: const OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(25)),
-                ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 10,
@@ -75,7 +69,6 @@ class _UsersListScreenState extends ConsumerState<UsersListScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _onRefresh,
-        backgroundColor: Colors.white,
         child: users.when(
           data: (userList) {
             if (userList.isEmpty && searchQuery.isNotEmpty) {

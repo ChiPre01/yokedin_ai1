@@ -1,0 +1,16 @@
+flt-semantics	750,500	1500x1000	
+flt-semantics	750,500	1500x1000	
+flt-semantics	750,500	1500x1000	
+flt-semantics	750,500	1500x1000	
+flt-semantics	750,28	1500x56	
+button	1432,28	112x35	New project
+flt-semantics	750,528	1500x944	
+group	750,528	1500x944	
+flt-semantics	750,129	1468x130	
+flt-semantics	750,203	1468x18	
+flt-semantics	750,227	1468x30	
+group	750,285	1468x85	16:9 Untitled project 6 clips · 0:12 · 1920×1080 Edited just now · 4 exports
+button	1453,275	40x40	Delete project
+flt-semantics	750,332	1468x10	
+text	750,133	1468x138	A full editor, not a template filler Multitrack timeline, transitions, keyframes, text, shapes, filters, chroma key, spe
+text	750,228	1468x32	ON THIS DEVICE

@@ -1,7 +1,7 @@
 class ZegoConfig {
   static const int appID =
-      1869102387; // replace with you app id this is a sample id
+      2026811334; // replace with you app id this is a sample id
   static const String appSign =
-      "1aee372f92bd52c4429ac9d812ab1fec5ea8cfee3af17e8281cec0e5fe2b2c71";
+      "488e8e70d91e2bed1a99e5060930e5a44a2df84020005ac53d9f0922c1e0bd91";
   static const String callIDPrefix = "call_";
 }

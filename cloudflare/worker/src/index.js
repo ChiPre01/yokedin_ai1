@@ -1,3 +1,5 @@
+import { mintZegoToken } from "./zego_token.js";
+
 const FIREBASE_PROJECT_ID = "yokedin-806c2";
 
 // Voice notes used to be capped at 5 MB, which is far too small for call audio.
@@ -17,7 +19,8 @@ const SIZE_LIMITS = {
 const EXPIRY_MS = {
   image: null,
   video: 24 * 60 * 60 * 1000,
-  voice: 72 * 60 * 60 * 1000,
+  // Voice notes are deleted 48 hours after they are sent.
+  voice: 48 * 60 * 60 * 1000,
   // Call recordings are transcribed into Firestore, so their audio expires a
   // day after the call even if the app never gets a chance to delete it.
   audio: 24 * 60 * 60 * 1000,
@@ -68,7 +71,7 @@ function corsHeaders(request) {
   const headers = {
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Authorization, Content-Type, X-File-Name, X-Media-Purpose, X-Media-Category, X-Chat-Id, X-Group-Id, X-Character-Id",
+      "Authorization, Content-Type, X-File-Name, X-Media-Purpose, X-Media-Category, X-Chat-Id, X-Group-Id, X-Character-Id, X-Movie-Id",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -407,12 +410,15 @@ const GROQ_MODEL = "openai/gpt-oss-120b";
 
 // Reported by /health so a deployment can be identified without guessing.
 // Bump this when a change needs to be confirmed live.
-const WORKER_BUILD = "2026-11-18-flux-portraits";
+const WORKER_BUILD = "2026-12-02-zego-web-calls";
 const WORKER_FEATURES = [
   "characters",
   "character-photos",
   "signed-media",
   "flux-portraits",
+  "movies",
+  "movie-scenes",
+  "zego-token",
 ];
 // Groq's image-capable model, used when a character is built from a photo.
 const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
@@ -3121,6 +3127,809 @@ async function condenseTranscript(env, transcript) {
   return notes.filter(Boolean).join("\n\n");
 }
 
+// =====================================================================
+// MOVIE STUDIO
+//
+// Two endpoints only: a screenplay (text) and one scene picture (image).
+// Rendering and encoding never happen here: the phone renders every frame and
+// writes the MP4 itself, so the Worker cannot become a video host or a GPU bill.
+//
+// Quotas are reserved before the expensive call and released if it fails:
+//  * per-user daily movie and scene counters on the existing `ai_usage/{uid}`
+//    document, which is already the path the rules permit. They use the same
+//    read-then-masked-write as the chat and portrait counters, because Firestore
+//    rejects read-write REST transactions for end-user Firebase ID tokens;
+//  * an account-wide daily scene ceiling kept in R2 as a circuit breaker.
+// =====================================================================
+
+const MOVIE_DAILY_MOVIE_LIMIT = 4;
+const MOVIE_DAILY_SCENE_LIMIT = 24;
+const MOVIE_GLOBAL_DAILY_SCENE_LIMIT = 120;
+
+const MOVIE_MAX_CHARACTERS = 4;
+const MOVIE_MAX_SCENES = 10;
+const MOVIE_MIN_IDEA_CHARS = 8;
+const MOVIE_MAX_IDEA_CHARS = 6000;
+const MOVIE_MAX_MANUAL_SCRIPT_CHARS = 6000;
+const MOVIE_MAX_PROMPT_CHARS = 1800;
+const MOVIE_SCRIPT_TIMEOUT_MS = 60000;
+const MOVIE_SCENE_TIMEOUT_MS = 110000;
+
+// Landscape scene size. The model renders 1024x768 natively in landscape, and
+// the app cover-crops that to 16:9 instead of stretching a portrait.
+const FLUX_SCENE_WIDTH = 1024;
+const FLUX_SCENE_HEIGHT = 768;
+
+const MOVIE_CAMERAS = [
+  "still",
+  "zoom_in",
+  "zoom_out",
+  "pan_left",
+  "pan_right",
+  "drift",
+];
+const MOVIE_TRANSITIONS = ["cut", "fade", "slide", "dissolve"];
+const MOVIE_SLOTS = ["left", "centre", "right", "back_left", "back_right"];
+const MOVIE_EMOTIONS = [
+  "neutral",
+  "happy",
+  "amused",
+  "excited",
+  "affectionate",
+  "playful",
+  "thoughtful",
+  "proud",
+  "shy",
+  "surprised",
+  "concerned",
+  "sad",
+  "angry",
+  "fearful",
+  "tired",
+];
+const MOVIE_GESTURES = [
+  "none",
+  "smile",
+  "laugh",
+  "wave",
+  "nod",
+  "shake_head",
+  "shrug",
+  "look_away",
+  "lean_in",
+  "tilt_head",
+  "sigh",
+  "wink",
+  "frown",
+  "gasp",
+];
+
+const MOVIE_LENGTH_SCENES = { short: 3, standard: 6, extended: 10 };
+const MOVIE_LENGTH_SECONDS = { short: 15, standard: 30, extended: 60 };
+
+const MOVIE_SCREENPLAY_SYSTEM_PROMPT = [
+  "You write very short animated screenplays for the Yoked In app.",
+  "Return exactly one JSON object matching the provided schema: no prose, no markdown, no code fences.",
+  "Rules:",
+  "- Use only the characters listed by the user. Never invent a new speaker, narrator or crowd.",
+  "- Tell the exact story the user described. Do not replace it with a different story, setting or theme.",
+  "- Keep the story to one clear moment with a beginning, a turn and an ending.",
+  "- Every scene must contain at least one of the listed characters.",
+  "- Each scene must show one specific action from the user's idea. The scenes, in order, must tell that idea and nothing else.",
+  "- In the scene description, say what the characters do with their body: stand, turn, walk, reach, sit, run, point, look. Movement makes the picture alive.",
+  "- The characters keep the same face and identity in every scene, but their clothes and styling fit the place and action of that scene. Do not repeat one costume everywhere.",
+  "- Dialogue lines are short: at most 18 words each, spoken by one listed character.",
+  "- Set characterId to the exact id given for the character, never a name.",
+  "- scene durationMs is the planned length of the scene, between 2500 and 8000.",
+  "- Emotions and actions must use only the allowed values.",
+  "- The dialogue text is what appears as the subtitle, so write speakable sentences only.",
+  "- Describe the setting and action visually: it becomes an image prompt.",
+  "- Never write real, identifiable people or existing copyrighted characters.",
+  "- Keep every character an adult unless the user's idea is clearly educational and about a child.",
+].join("\n");
+
+const MOVIE_SCREENPLAY_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    description: { type: "string" },
+    scenes: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          description: { type: "string" },
+          durationMs: { type: "integer" },
+          camera: { type: "string", enum: MOVIE_CAMERAS },
+          transition: { type: "string", enum: MOVIE_TRANSITIONS },
+          characters: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                characterId: { type: "string" },
+                slot: { type: "string", enum: MOVIE_SLOTS },
+                scale: { type: "number" },
+                emotion: { type: "string", enum: MOVIE_EMOTIONS },
+                action: { type: "string", enum: MOVIE_GESTURES },
+                intensity: { type: "number" },
+              },
+              required: [
+                "characterId",
+                "slot",
+                "scale",
+                "emotion",
+                "action",
+                "intensity",
+              ],
+              additionalProperties: false,
+            },
+          },
+          dialogue: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                characterId: { type: "string" },
+                text: { type: "string" },
+                emotion: { type: "string", enum: MOVIE_EMOTIONS },
+                action: { type: "string", enum: MOVIE_GESTURES },
+                intensity: { type: "number" },
+              },
+              required: [
+                "characterId",
+                "text",
+                "emotion",
+                "action",
+                "intensity",
+              ],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: [
+          "title",
+          "description",
+          "durationMs",
+          "camera",
+          "transition",
+          "characters",
+          "dialogue",
+        ],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["title", "description", "scenes"],
+  additionalProperties: false,
+};
+
+const FIRESTORE_USAGE_BASE =
+  `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}` +
+  "/databases/(default)/documents/ai_usage/";
+
+function usageDocUrl(uid) {
+  return `${FIRESTORE_USAGE_BASE}${encodeURIComponent(uid)}`;
+}
+
+function movieDayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Reads the raw fields of `ai_usage/{uid}`, or `{}` when it does not exist. */
+async function readUsageFields(token, uid) {
+  const response = await fetch(usageDocUrl(uid), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (response.status === 404) return {};
+  if (!response.ok) throw new Error(`read ${response.status}`);
+
+  const doc = await response.json();
+  return doc?.fields || {};
+}
+
+/**
+ * Writes only the named fields, so the other counters on the same document are
+ * never touched.
+ */
+async function patchUsageFields(token, uid, fields) {
+  const mask = Object.keys(fields)
+    .map((field) => `updateMask.fieldPaths=${encodeURIComponent(field)}`)
+    .join("&");
+
+  const response = await fetch(`${usageDocUrl(uid)}?${mask}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ fields }),
+  });
+
+  if (!response.ok) throw new Error(`write ${response.status}`);
+}
+
+/**
+ * Reserves one movie or scene from the caller's daily allowance.
+ *
+ * This deliberately does NOT use a Firestore read-write transaction: Firestore
+ * refuses those for end-user credentials ("Firestore does not allow 3rd party
+ * auth requests to create read-write transactions"), so `beginTransaction`
+ * rejected the caller's Firebase ID token and every movie request failed with
+ * QUOTA_UNAVAILABLE. It uses the same read-then-masked-write the chat and
+ * portrait counters use, which keeps every write on the `ai_usage/{uid}`
+ * document the security rules already allow.
+ *
+ * As with those counters, an unreachable Firestore lets the request through
+ * instead of blocking the whole feature; the account-wide R2 scene ceiling
+ * still caps total spend.
+ */
+async function reserveMovieAllowance({ token, uid, kind }) {
+  const day = movieDayKey();
+  const isMovie = kind === "movie";
+  const dayField = isMovie ? "movieDay" : "sceneDay";
+  const countField = isMovie ? "moviesToday" : "scenesToday";
+  const limit = isMovie ? MOVIE_DAILY_MOVIE_LIMIT : MOVIE_DAILY_SCENE_LIMIT;
+
+  let used = 0;
+
+  try {
+    const fields = await readUsageFields(token, uid);
+    const storedDay = firestoreString(fields, dayField);
+    used = storedDay === day ? firestoreInt(fields, countField) : 0;
+  } catch (error) {
+    console.error(`Movie allowance read failed (${error}); allowing.`);
+    return { token, uid, kind, day, release: null };
+  }
+
+  if (used >= limit) {
+    throw new AiError(
+      "DAILY_LIMIT",
+      isMovie
+        ? `You have reached today's ${limit} movie screenplays. The limit resets tomorrow.`
+        : `You have reached today's ${limit} movie scenes. The limit resets tomorrow.`,
+      429
+    );
+  }
+
+  try {
+    await patchUsageFields(token, uid, {
+      [dayField]: { stringValue: day },
+      [countField]: { integerValue: String(used + 1) },
+    });
+  } catch (error) {
+    console.error(`Movie allowance write failed (${error}); allowing.`);
+    return { token, uid, kind, day, release: null };
+  }
+
+  return { token, uid, kind, day, release: { day, usedBefore: used } };
+}
+
+/** Gives a reservation back after a failed generation. */
+async function releaseMovieAllowance(reservation) {
+  if (!reservation || !reservation.release) return;
+
+  const { token, uid, kind, day } = reservation;
+  const isMovie = kind === "movie";
+  const dayField = isMovie ? "movieDay" : "sceneDay";
+  const countField = isMovie ? "moviesToday" : "scenesToday";
+
+  try {
+    const fields = await readUsageFields(token, uid);
+
+    // Only the same day can be decremented: a reservation made before
+    // midnight must not reduce tomorrow's counter.
+    if (firestoreString(fields, dayField) !== day) return;
+
+    const used = firestoreInt(fields, countField);
+    if (used <= 0) return;
+
+    await patchUsageFields(token, uid, {
+      [dayField]: { stringValue: day },
+      [countField]: { integerValue: String(used - 1) },
+    });
+  } catch (error) {
+    console.error(`Movie allowance could not be released: ${error}`);
+  }
+}
+
+/**
+ * Account-wide daily scene ceiling.
+ *
+ * R2 has no atomic increment, so two simultaneous scenes can occasionally read
+ * the same value. This is a coarse circuit breaker for a shared free tier, not
+ * a billing ledger, and the per-user daily counters above are what actually
+ * stop one account draining the day.
+ */
+async function enforceGlobalMovieBudget(env) {
+  const day = movieDayKey();
+  const key = `_usage/movies/${day}.json`;
+
+  let used = 0;
+  try {
+    const object = await env.MEDIA_BUCKET.get(key);
+    if (object) {
+      const data = await object.json().catch(() => null);
+      used = Number(data?.scenes) || 0;
+    }
+  } catch (error) {
+    console.error(`Global movie budget could not be read: ${error}`);
+  }
+
+  if (used >= MOVIE_GLOBAL_DAILY_SCENE_LIMIT) {
+    throw new AiError(
+      "DAILY_LIMIT",
+      "Movie Studio has used today's shared scene budget. It resets tomorrow.",
+      429
+    );
+  }
+
+  try {
+    await env.MEDIA_BUCKET.put(
+      key,
+      JSON.stringify({ scenes: used + 1, updatedAt: Date.now() }),
+      { httpMetadata: { contentType: "application/json" } }
+    );
+  } catch (error) {
+    console.error(`Global movie budget could not be written: ${error}`);
+    throw new AiError(
+      "QUOTA_UNAVAILABLE",
+      "The scene budget could not be reserved right now. Please try again in a moment.",
+      503
+    );
+  }
+
+  return { key, usedBefore: used };
+}
+
+async function releaseGlobalMovieBudget(env, reservation) {
+  if (!reservation) return;
+  try {
+    await env.MEDIA_BUCKET.put(
+      reservation.key,
+      JSON.stringify({
+        scenes: reservation.usedBefore,
+        updatedAt: Date.now(),
+      }),
+      { httpMetadata: { contentType: "application/json" } }
+    );
+  } catch (error) {
+    console.error(`Global movie budget could not be released: ${error}`);
+  }
+}
+
+function movieSceneLimit(length) {
+  return MOVIE_LENGTH_SCENES[length] || MOVIE_LENGTH_SCENES.standard;
+}
+
+/**
+ * Sanitises the model's screenplay so the client can trust the shape: only
+ * selected characters may speak, scene count is capped for the requested
+ * length, and every enum falls back to a safe value.
+ */
+function cleanMovieScreenplay(parsed, { allowedIds, maxScenes }) {
+  const scenesRaw = Array.isArray(parsed?.scenes) ? parsed.scenes : [];
+  const allowed = new Set(allowedIds);
+  const scenes = [];
+
+  for (const raw of scenesRaw) {
+    if (scenes.length >= maxScenes) break;
+    if (!raw || typeof raw !== "object") continue;
+
+    const characters = Array.isArray(raw.characters)
+      ? raw.characters
+          .map((item) => ({
+            characterId: clampText(item?.characterId, 80),
+            slot: oneOf(item?.slot, MOVIE_SLOTS, "centre"),
+            scale: Number.isFinite(Number(item?.scale))
+              ? Math.min(1.35, Math.max(0.75, Number(item.scale)))
+              : 1,
+            emotion: oneOf(item?.emotion, MOVIE_EMOTIONS, "neutral"),
+            action: oneOf(item?.action, MOVIE_GESTURES, "none"),
+            intensity: Number.isFinite(Number(item?.intensity))
+              ? Math.min(1, Math.max(0, Number(item.intensity)))
+              : 0.5,
+          }))
+          .filter((item) => allowed.has(item.characterId))
+          .slice(0, MOVIE_MAX_CHARACTERS)
+      : [];
+
+    const dialogue = Array.isArray(raw.dialogue)
+      ? raw.dialogue
+          .map((line) => ({
+            characterId: clampText(line?.characterId, 80),
+            text: clampText(line?.text, 220),
+            emotion: oneOf(line?.emotion, MOVIE_EMOTIONS, "neutral"),
+            action: oneOf(line?.action, MOVIE_GESTURES, "none"),
+            intensity: Number.isFinite(Number(line?.intensity))
+              ? Math.min(1, Math.max(0, Number(line.intensity)))
+              : 0.5,
+          }))
+          .filter((line) => allowed.has(line.characterId) && line.text)
+          .slice(0, 4)
+      : [];
+
+    if (characters.length === 0 && dialogue.length === 0) continue;
+
+    const duration = Number(raw.durationMs);
+    scenes.push({
+      title: clampText(raw.title, 90) || `Scene ${scenes.length + 1}`,
+      description: clampText(raw.description, 400),
+      durationMs: Math.min(
+        8000,
+        Math.max(2500, Number.isFinite(duration) ? Math.round(duration) : 4000)
+      ),
+      camera: oneOf(raw.camera, MOVIE_CAMERAS, "still"),
+      transition:
+        scenes.length === 0
+          ? "fade"
+          : oneOf(raw.transition, MOVIE_TRANSITIONS, "fade"),
+      characters,
+      dialogue,
+    });
+  }
+
+  return {
+    title: clampText(parsed?.title, 90) || "Untitled movie",
+    description: clampText(parsed?.description, 400),
+    scenes,
+  };
+}
+
+async function handleMovieScript(request, env, user, token, cors) {
+  const body = await readAiJsonBody(request);
+  const idea = clampText(body.idea, MOVIE_MAX_IDEA_CHARS);
+  const manualScript = clampText(
+    body.manualScript,
+    MOVIE_MAX_MANUAL_SCRIPT_CHARS
+  );
+
+  if (idea.length < MOVIE_MIN_IDEA_CHARS) {
+    throw new AiError(
+      "INVALID_REQUEST",
+      "Describe the movie in a little more detail first.",
+      400
+    );
+  }
+
+  const length = oneOf(body.length, ["short", "standard", "extended"], "standard");
+  const maxScenes = movieSceneLimit(length);
+  const targetSeconds = MOVIE_LENGTH_SECONDS[length] || 30;
+
+  const cast = (Array.isArray(body.characters) ? body.characters : [])
+    .slice(0, MOVIE_MAX_CHARACTERS)
+    .map((item) => ({
+      id: clampText(item?.id, 80),
+      name: clampText(item?.name, 60),
+      category: oneOf(item?.category, CHARACTER_CATEGORIES, "human"),
+      role: oneOf(item?.role, CHARACTER_ROLES, "companion"),
+      appearance: clampText(item?.appearance, 700),
+      personality: clampText(item?.personality, 600),
+      speakingStyle: clampText(item?.speakingStyle, 300),
+      language: clampText(item?.language, 40) || "English",
+    }))
+    .filter((character) => /^[A-Za-z0-9_-]{1,80}$/.test(character.id));
+
+  if (cast.length === 0) {
+    throw new AiError(
+      "INVALID_REQUEST",
+      "Choose at least one character for this movie.",
+      400
+    );
+  }
+
+  await enforceAiRateLimit(env, user.sub, "movie");
+
+  const reservation = await reserveMovieAllowance({
+    token,
+    uid: user.sub,
+    kind: "movie",
+  });
+
+  const castBlock = cast
+    .map(
+      (character) =>
+        `- id: ${character.id}\n  name: ${character.name}\n` +
+        `  role: ${character.role}\n  appearance: ${character.appearance}\n` +
+        `  personality: ${character.personality}\n` +
+        `  speaking style: ${character.speakingStyle}\n` +
+        `  language: ${character.language}`
+    )
+    .join("\n");
+
+  const userPrompt = [
+    `The user's idea for the movie:\n"""\n${idea}\n"""`,
+    "",
+    `Target length: about ${targetSeconds} seconds.`,
+    `Use at most ${maxScenes} scenes.`,
+    "",
+    "Characters you may use (and nobody else):",
+    castBlock,
+    "",
+    manualScript
+      ? "The user wrote these scenes and dialogue. Keep their scenes, their " +
+        "order and their dialogue. Only add the small details needed to make " +
+        "each scene clear. Do not invent a new plot:\n" +
+        `"""\n${manualScript}\n"""`
+      : "Tell the user's idea exactly. Each scene must be one beat of that " +
+        "idea, in order, from start to finish.",
+    "",
+    "Write the screenplay now. Use the exact ids above for characterId.",
+  ].join("\n");
+
+  try {
+    const content = await requestGroqCompletion(env, {
+      systemPrompt: MOVIE_SCREENPLAY_SYSTEM_PROMPT,
+      userPrompt,
+      schema: MOVIE_SCREENPLAY_SCHEMA,
+      schemaName: "movie_screenplay",
+      // A written script is followed closely; a free idea needs a little more
+      // room for the model to build the scenes.
+      temperature: manualScript ? 0.45 : 0.7,
+      maxCompletionTokens: 4000,
+      timeoutMs: MOVIE_SCRIPT_TIMEOUT_MS,
+    });
+
+    let parsed;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      throw new AiError(
+        "BAD_AI_RESPONSE",
+        "The screenplay could not be understood. Please try again.",
+        502
+      );
+    }
+
+    const screenplay = cleanMovieScreenplay(parsed, {
+      allowedIds: cast.map((character) => character.id),
+      maxScenes,
+    });
+
+    if (screenplay.scenes.length === 0) {
+      throw new AiError(
+        "BAD_AI_RESPONSE",
+        "The screenplay came back without usable scenes. Please try again.",
+        502
+      );
+    }
+
+    const hasDialogue = screenplay.scenes.some(
+      (scene) => scene.dialogue.length > 0
+    );
+
+    if (!hasDialogue) {
+      throw new AiError(
+        "BAD_AI_RESPONSE",
+        "The screenplay came back without dialogue. Please try again.",
+        502
+      );
+    }
+
+    return responseJson({ success: true, screenplay }, 200, cors);
+  } catch (error) {
+    await releaseMovieAllowance(reservation);
+    throw error;
+  }
+}
+
+async function generateFluxMovieScene({
+  env,
+  user,
+  movieId,
+  sceneIndex,
+  prompt,
+  referenceKeys = [],
+}) {
+  if (!env.AI || typeof env.AI.run !== "function") {
+    throw new AiError(
+      "AI_NOT_CONFIGURED",
+      "Scene generation needs the Workers AI binding named AI on the Worker.",
+      503
+    );
+  }
+
+  const form = new FormData();
+  form.append("prompt", prompt);
+  form.append("width", String(FLUX_SCENE_WIDTH));
+  form.append("height", String(FLUX_SCENE_HEIGHT));
+
+  for (let index = 0; index < referenceKeys.length; index += 1) {
+    const key = referenceKeys[index];
+    const object = await env.MEDIA_BUCKET.get(key);
+
+    if (!object) {
+      throw new AiError(
+        "MEDIA_NOT_FOUND",
+        "A character reference could not be found. Please try again.",
+        404
+      );
+    }
+
+    const contentType = (object.httpMetadata?.contentType || "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+
+    if (!FLUX_REFERENCE_TYPES.has(contentType)) {
+      throw new AiError(
+        "INVALID_REQUEST",
+        "Character references must be JPEG, PNG or WebP.",
+        415
+      );
+    }
+
+    const bytes = new Uint8Array(await object.arrayBuffer());
+
+    if (bytes.byteLength === 0) {
+      throw new AiError(
+        "MEDIA_NOT_FOUND",
+        "A character reference is empty. Please try it again.",
+        404
+      );
+    }
+
+    if (bytes.byteLength > MAX_FLUX_REFERENCE_BYTES) {
+      throw new AiError(
+        "INVALID_REQUEST",
+        "A character reference is too large. Please try it again.",
+        413
+      );
+    }
+
+    const size = imageDimensions(bytes);
+
+    if (
+      size &&
+      (size.width >= FLUX_REFERENCE_MAX_DIMENSION ||
+        size.height >= FLUX_REFERENCE_MAX_DIMENSION)
+    ) {
+      throw new AiError(
+        "REFERENCE_TOO_LARGE",
+        `A character reference is ${size.width}x${size.height}, which the ` +
+          "image model rejects. Please try again.",
+        400
+      );
+    }
+
+    const extension =
+      contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
+
+    form.append(
+      `input_image_${index}`,
+      new Blob([bytes], { type: contentType }),
+      `reference-${index}.${extension}`
+    );
+  }
+
+  const formResponse = new Response(form);
+  let result;
+
+  try {
+    result = await env.AI.run(FLUX_PORTRAIT_MODEL, {
+      multipart: {
+        body: formResponse.body,
+        contentType: formResponse.headers.get("Content-Type"),
+      },
+    });
+  } catch (error) {
+    console.error(`Workers AI scene failed: ${error?.message || error}`);
+    throw new AiError(
+      "AI_SERVICE_UNAVAILABLE",
+      "The image service is temporarily unavailable. Please try again.",
+      503
+    );
+  }
+
+  const bytes = await aiImageBytes(result);
+
+  if (!bytes || bytes.byteLength === 0) {
+    throw new AiError(
+      "AI_SERVICE_UNAVAILABLE",
+      "The image service returned no picture. Please try again.",
+      502
+    );
+  }
+
+  const { contentType, extension } = sniffImageType(bytes);
+  const key =
+    `${user.sub}/movies/${movieId}/scene-${sceneIndex}-` +
+    `${crypto.randomUUID()}.${extension}`;
+
+  await env.MEDIA_BUCKET.put(key, bytes, {
+    httpMetadata: { contentType },
+    customMetadata: {
+      ownerUid: user.sub,
+      purpose: "movie_scene",
+      category: "image",
+      movieId,
+      sceneIndex: String(sceneIndex),
+      createdAtMs: String(Date.now()),
+    },
+  });
+
+  return { key, contentType, width: FLUX_SCENE_WIDTH, height: FLUX_SCENE_HEIGHT };
+}
+
+async function handleMovieScene(request, env, user, token, cors) {
+  const body = await readAiJsonBody(request);
+  const movieId = clampText(body.movieId, 80);
+  const prompt = clampText(body.prompt, MOVIE_MAX_PROMPT_CHARS);
+  const sceneIndex = Number(body.sceneIndex);
+
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(movieId)) {
+    throw new AiError("INVALID_REQUEST", "A valid movieId is required.", 400);
+  }
+
+  if (!prompt) {
+    throw new AiError(
+      "INVALID_REQUEST",
+      "A scene description is required.",
+      400
+    );
+  }
+
+  if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex >= 40) {
+    throw new AiError("INVALID_REQUEST", "Invalid sceneIndex.", 400);
+  }
+
+  if (portraitProvider(env) !== IMAGE_PROVIDER_FLUX) {
+    throw new AiError(
+      "AI_NOT_CONFIGURED",
+      "Movie scenes need IMAGE_PROVIDER=flux on the Worker.",
+      503
+    );
+  }
+
+  await enforceAiRateLimit(env, user.sub, "movie-scene");
+
+  const references = await resolveCharacterReferences(
+    env,
+    user,
+    body.referenceKeys
+  );
+
+  if (references.error) throw references.error;
+
+  const globalBudget = await enforceGlobalMovieBudget(env);
+  const reservation = await reserveMovieAllowance({
+    token,
+    uid: user.sub,
+    kind: "scene",
+  });
+
+  try {
+    const image = await generateFluxMovieScene({
+      env,
+      user,
+      movieId,
+      sceneIndex,
+      prompt,
+      referenceKeys: references.keys,
+    });
+
+    return responseJson(
+      {
+        success: true,
+        key: image.key,
+        url: `${new URL(request.url).origin}/media/${image.key}`,
+        contentType: image.contentType,
+        width: image.width,
+        height: image.height,
+      },
+      200,
+      cors
+    );
+  } catch (error) {
+    // A failed scene must not spend the user's allowance or the shared budget.
+    await releaseMovieAllowance(reservation);
+    await releaseGlobalMovieBudget(env, globalBudget);
+    throw error;
+  }
+}
+
 function aiErrorResponse(error, cors) {
   if (error instanceof AiError) {
     return responseJson(
@@ -3184,6 +3993,10 @@ async function handleAiRoute(request, env, user, token, url, cors) {
         return await handleCharacterChat(request, env, user, token, cors);
       case "/ai/characters/memory":
         return await handleCharacterMemory(request, env, user, token, cors);
+      case "/ai/movies/script":
+        return await handleMovieScript(request, env, user, token, cors);
+      case "/ai/movies/scene":
+        return await handleMovieScene(request, env, user, token, cors);
       default:
         return responseJson(
           {
@@ -3199,6 +4012,117 @@ async function handleAiRoute(request, env, user, token, url, cors) {
   } catch (error) {
     return aiErrorResponse(error, cors);
   }
+}
+
+// =====================================================================
+// BROWSER CALLING (ZEGO call token)
+//
+// The native app authenticates to ZEGO with the project AppSign, but the Web
+// SDK refuses AppSign and only accepts a token. The browser asks for one here.
+// The ServerSecret stays in the Worker: it is read from
+// env.ZEGO_SERVER_SECRET, used as the AES key for the token payload, and never
+// logged or returned to the client.
+//
+// The token is minted for the verified Firebase UID, so a browser can only
+// ever join a call as the user who signed in.
+// =====================================================================
+
+const ZEGO_TOKEN_WINDOW_MS = 60 * 1000;
+const ZEGO_TOKEN_WINDOW_LIMIT = 40;
+const zegoTokenHits = new Map();
+
+/**
+ * Per-isolate guard against token minting loops. It is intentionally not
+ * fail-closed like the AI limiter: a broken limiter must not stop calls, and
+ * every token still requires a verified Firebase token.
+ */
+function allowZegoTokenRequest(uid) {
+  const now = Date.now();
+
+  if (zegoTokenHits.size > 500) {
+    for (const [key, value] of zegoTokenHits) {
+      if (now - value.windowStart >= ZEGO_TOKEN_WINDOW_MS) {
+        zegoTokenHits.delete(key);
+      }
+    }
+  }
+
+  const entry = zegoTokenHits.get(uid);
+  if (!entry || now - entry.windowStart >= ZEGO_TOKEN_WINDOW_MS) {
+    zegoTokenHits.set(uid, { windowStart: now, count: 1 });
+    return true;
+  }
+
+  entry.count += 1;
+  return entry.count <= ZEGO_TOKEN_WINDOW_LIMIT;
+}
+
+async function handleZegoToken(request, env, user, cors) {
+  if (request.method !== "POST") {
+    return responseJson(
+      {
+        error: {
+          code: "INVALID_REQUEST",
+          message: "The call token route only accepts POST requests.",
+        },
+      },
+      405,
+      { ...cors, Allow: "POST, OPTIONS" }
+    );
+  }
+
+  if (!allowZegoTokenRequest(user.sub)) {
+    return responseJson(
+      {
+        error: {
+          code: "RATE_LIMITED",
+          message:
+            "Too many call token requests. Please wait a moment and try again.",
+        },
+      },
+      429,
+      cors
+    );
+  }
+
+  const minted = await mintZegoToken(env, user.sub);
+
+  if (minted.error === "ZEGO_NOT_CONFIGURED") {
+    return responseJson(
+      {
+        error: {
+          code: "ZEGO_NOT_CONFIGURED",
+          message: "Browser calling is not configured on the server yet.",
+        },
+      },
+      503,
+      cors
+    );
+  }
+
+  if (minted.error) {
+    return responseJson(
+      {
+        error: {
+          code: minted.error,
+          message: "A call token could not be created. Please try again.",
+        },
+      },
+      503,
+      cors
+    );
+  }
+
+  return responseJson(
+    {
+      appId: minted.appId,
+      userId: user.sub,
+      token: minted.token,
+      expiresAt: minted.expire,
+    },
+    200,
+    cors
+  );
 }
 
 export default {
@@ -3264,6 +4188,13 @@ export default {
       return handleAiRoute(request, env, user, token, url, cors);
     }
 
+    // -------------------- BROWSER CALLING --------------------
+    // A ZEGO call token for the signed-in user. Dispatched before the media
+    // path parser so the media routes are untouched.
+    if (url.pathname === "/zego/token") {
+      return handleZegoToken(request, env, user, cors);
+    }
+
     try {
       // -------------------- UPLOAD --------------------
       if (url.pathname === "/upload" && request.method === "POST") {
@@ -3280,13 +4211,16 @@ export default {
         }
 
         const purpose = request.headers.get("X-Media-Purpose") || "profile";
-        if (!["profile", "chat", "group", "character"].includes(purpose)) {
+        if (
+          !["profile", "chat", "group", "character", "movie"].includes(purpose)
+        ) {
           return responseJson({ error: "Invalid media purpose." }, 400, cors);
         }
 
         const chatId = request.headers.get("X-Chat-Id") || "";
         const groupId = request.headers.get("X-Group-Id") || "";
         const characterId = request.headers.get("X-Character-Id") || "";
+        const movieId = request.headers.get("X-Movie-Id") || "";
 
         if (purpose === "chat") {
           if (!chatId || !(await isChatParticipant(chatId, user.sub, token))) {
@@ -3337,6 +4271,25 @@ export default {
           );
         }
 
+        // A movie reference picture belongs to one movie. It is a downscaled
+        // copy of a character portrait, kept under the movie's own prefix so
+        // scene generation can use it without touching character media.
+        if (purpose === "movie") {
+          if (!/^[A-Za-z0-9_-]{1,80}$/.test(movieId)) {
+            return responseJson(
+              { error: "A valid movie ID is required for movie pictures." },
+              400,
+              cors
+            );
+          }
+        } else if (movieId) {
+          return responseJson(
+            { error: "Unexpected movie identifier." },
+            400,
+            cors
+          );
+        }
+
         const inferredCategory = categoryForContentType(contentType);
         const requestedCategory =
           request.headers.get("X-Media-Category") || inferredCategory;
@@ -3376,6 +4329,14 @@ export default {
           );
         }
 
+        if (purpose === "movie" && requestedCategory !== "image") {
+          return responseJson(
+            { error: "Movie references must be images." },
+            415,
+            cors
+          );
+        }
+
         if (purpose !== "profile" && requestedCategory === "image" &&
             !contentType.startsWith("image/")) {
           return responseJson({ error: "Invalid image type." }, 415, cors);
@@ -3409,14 +4370,37 @@ export default {
 
         const originalName = request.headers.get("X-File-Name") || "upload";
         const extension = getExtension(originalName, contentType);
+
+        // A movie reference keeps a stable name so re-preparing the same movie
+        // overwrites its reference instead of piling up copies.
+        const movieReferenceName = (() => {
+          let decoded = originalName;
+          try {
+            decoded = decodeURIComponent(originalName);
+          } catch {
+            // Keep the raw name when it is not percent-encoded.
+          }
+          const base = decoded
+            .replace(/\.[^.]+$/, "")
+            .replace(/[^A-Za-z0-9_-]/g, "-")
+            .slice(0, 60);
+          return `${base || "reference"}.${extension}`;
+        })();
+
         // Reference pictures are grouped per character so they can be removed
         // together, and so they never collide with chat or profile objects.
         const key =
           purpose === "character"
             ? `${user.sub}/characters/${characterId}/ref-${crypto.randomUUID()}.${extension}`
-            : `${user.sub}/${crypto.randomUUID()}.${extension}`;
+            : purpose === "movie"
+              ? `${user.sub}/movies/${movieId}/${movieReferenceName}`
+              : `${user.sub}/${crypto.randomUUID()}.${extension}`;
         const storedPurpose =
-          purpose === "character" ? "character_reference" : purpose;
+          purpose === "character"
+            ? "character_reference"
+            : purpose === "movie"
+              ? "movie_reference"
+              : purpose;
         const expiryDuration = EXPIRY_MS[requestedCategory];
         const expiresAtMs = expiryDuration === null
           ? null
@@ -3433,6 +4417,7 @@ export default {
             ...(purpose === "chat" ? { chatId } : {}),
             ...(purpose === "group" ? { groupId } : {}),
             ...(purpose === "character" ? { characterId } : {}),
+            ...(purpose === "movie" ? { movieId } : {}),
           },
         });
 
@@ -3515,6 +4500,16 @@ export default {
           if (!key.startsWith(`${user.sub}/`)) {
             return responseJson(
               { error: "You are not allowed to view this character photo." },
+              403,
+              cors
+            );
+          }
+        } else if (purpose === "movie_reference" ||
+          purpose === "movie_scene") {
+          // Movie pictures are private to the user who made the movie.
+          if (!key.startsWith(`${user.sub}/`)) {
+            return responseJson(
+              { error: "You are not allowed to view this movie picture." },
               403,
               cors
             );

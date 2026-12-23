@@ -1,0 +1,5 @@
+button	1302,28	112x35	New project
+group	685,285	1338x85	9:16 Chroma key edit 3 clips · 1:02 · 1080×1920 Edited 15m ago
+button	1323,275	40x40	Delete project
+text	685,133	1338x138	A full editor, not a template filler Multitrack timeline, transitions, keyframes, text, shapes, filters, chroma key, spe
+text	685,228	1338x32	ON THIS DEVICE

@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:yoked_in/group_chat/group_chat_model.dart';
+import 'package:yoked_in/group_chat/group_schedule_models.dart';
 import 'package:yoked_in/services/cloudflare_media_service.dart';
 
 class GroupChatService {
@@ -865,6 +866,255 @@ class GroupChatService {
       return 'success';
     } catch (e) {
       print('Error marking messages as read: $e');
+      return e.toString();
+    }
+  }
+
+  // -------------------- TEAM SEARCH & JOIN REQUESTS --------------------
+
+  /// Teams whose name holds [query], with the ones that start with it first.
+  ///
+  /// Teams the user is already in are left out, because there is nothing to
+  /// join there.
+  Future<List<GroupModel>> searchGroups(String query) async {
+    final wanted = query.trim().toLowerCase();
+    if (wanted.isEmpty || currentUserId.isEmpty) return [];
+
+    final snapshot = await _firestore.collection('groups').limit(500).get();
+    final matches = snapshot.docs
+        .map((doc) => GroupModel.fromMap(doc.data()))
+        .where(
+          (group) =>
+              !group.members.contains(currentUserId) &&
+              group.groupName.toLowerCase().contains(wanted),
+        )
+        .toList();
+
+    matches.sort((a, b) {
+      final aStarts = a.groupName.toLowerCase().startsWith(wanted);
+      final bStarts = b.groupName.toLowerCase().startsWith(wanted);
+      if (aStarts != bStarts) return aStarts ? -1 : 1;
+      return a.groupName.toLowerCase().compareTo(b.groupName.toLowerCase());
+    });
+    return matches;
+  }
+
+  /// Asks the admins of [groupId] to let the current user in.
+  Future<String> sendJoinRequest(String groupId) async {
+    final user = _auth.currentUser;
+    if (user == null) return 'You must sign in first.';
+
+    try {
+      final groupDoc = await _firestore.collection('groups').doc(groupId).get();
+      if (!groupDoc.exists) return 'Team not found';
+
+      final group = GroupModel.fromMap(groupDoc.data()!);
+      if (group.members.contains(user.uid)) {
+        return 'You are already in this team';
+      }
+
+      await _firestore
+          .collection('groups')
+          .doc(groupId)
+          .collection('joinRequests')
+          .doc(user.uid)
+          .set({
+            'userId': user.uid,
+            'groupId': groupId,
+            'name': user.displayName ?? 'Someone',
+            'photoURL': user.photoURL,
+            'status': 'pending',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+
+      return 'success';
+    } catch (e) {
+      print('Error sending join request: $e');
+      return e.toString();
+    }
+  }
+
+  /// True when the current user already asked to join [groupId].
+  Future<bool> hasPendingJoinRequest(String groupId) async {
+    if (currentUserId.isEmpty) return false;
+    try {
+      final doc = await _firestore
+          .collection('groups')
+          .doc(groupId)
+          .collection('joinRequests')
+          .doc(currentUserId)
+          .get();
+      return doc.exists;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// The open join requests of one team, oldest first.
+  Stream<List<GroupJoinRequest>> getJoinRequests(String groupId) {
+    return _firestore
+        .collection('groups')
+        .doc(groupId)
+        .collection('joinRequests')
+        .orderBy('createdAt')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => GroupJoinRequest.fromMap(doc.data()))
+              .toList(),
+        );
+  }
+
+  /// Adds the person to the team and removes the request. Admins only.
+  Future<String> acceptJoinRequest(
+    GroupJoinRequest request, {
+    required String askedByName,
+  }) async {
+    try {
+      final groupRef = _firestore.collection('groups').doc(request.groupId);
+      final groupDoc = await groupRef.get();
+      if (!groupDoc.exists) return 'Team not found';
+
+      final admins = List<String>.from(groupDoc.data()?['admins'] ?? []);
+      if (!admins.contains(currentUserId)) {
+        return 'Only admin(s) can Accept/Reject requests';
+      }
+
+      final batch = _firestore.batch();
+      batch.update(groupRef, {
+        'members': FieldValue.arrayUnion([request.userId]),
+        'unreadCount.${request.userId}': 0,
+      });
+      batch.delete(
+        groupRef.collection('joinRequests').doc(request.userId),
+      );
+
+      final messageId = _firestore.collection('groupMessages').doc().id;
+      batch.set(_firestore.collection('groupMessages').doc(messageId), {
+        'messageId': messageId,
+        'groupId': request.groupId,
+        'senderId': 'system',
+        'senderName': 'System',
+        'message': '$askedByName accepted ${request.name} into the team',
+        'timestamp': FieldValue.serverTimestamp(),
+        'type': 'system',
+      });
+
+      await batch.commit();
+      return 'success';
+    } catch (e) {
+      print('Error accepting join request: $e');
+      return e.toString();
+    }
+  }
+
+  /// Removes the request without adding the person. Admins only.
+  Future<String> rejectJoinRequest(
+    GroupJoinRequest request, {
+    required String askedByName,
+  }) async {
+    try {
+      final groupDoc =
+          await _firestore.collection('groups').doc(request.groupId).get();
+      if (!groupDoc.exists) return 'Team not found';
+
+      final admins = List<String>.from(groupDoc.data()?['admins'] ?? []);
+      if (!admins.contains(currentUserId)) {
+        return 'Only admin(s) can Accept/Reject requests';
+      }
+
+      await _firestore
+          .collection('groups')
+          .doc(request.groupId)
+          .collection('joinRequests')
+          .doc(request.userId)
+          .delete();
+
+      return 'success';
+    } catch (e) {
+      print('Error rejecting join request: $e');
+      return e.toString();
+    }
+  }
+
+  // -------------------- TEAM REMINDERS --------------------
+
+  /// Every event of one team, earliest first.
+  ///
+  /// The events live under the team, so no extra Firestore index is needed.
+  Stream<List<GroupReminder>> getReminders(String groupId) {
+    return _firestore
+        .collection('groups')
+        .doc(groupId)
+        .collection('reminders')
+        .snapshots()
+        .map((snapshot) {
+          final reminders = snapshot.docs
+              .map((doc) => GroupReminder.fromMap(doc.data()))
+              .toList();
+          reminders.sort((a, b) => a.eventDate.compareTo(b.eventDate));
+          return reminders;
+        });
+  }
+
+  /// Adds an event on the team calendar. Admins only.
+  Future<String> addReminder({
+    required String groupId,
+    required String title,
+    required DateTime eventDate,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) return 'You must sign in first.';
+
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty) return 'Give the event a name';
+
+    try {
+      final groupDoc = await _firestore.collection('groups').doc(groupId).get();
+      if (!groupDoc.exists) return 'Team not found';
+
+      final admins = List<String>.from(groupDoc.data()?['admins'] ?? []);
+      if (!admins.contains(user.uid)) return 'Report to admin to set';
+
+      final collection = _firestore
+          .collection('groups')
+          .doc(groupId)
+          .collection('reminders');
+      final reminderId = collection.doc().id;
+      final reminder = GroupReminder(
+        reminderId: reminderId,
+        groupId: groupId,
+        title: cleanTitle,
+        // Every event starts at 00:00 of the chosen day.
+        eventDate: DateTime(eventDate.year, eventDate.month, eventDate.day),
+        createdBy: user.uid,
+      );
+
+      await collection.doc(reminderId).set(reminder.toMap());
+
+      return 'success';
+    } catch (e) {
+      print('Error adding reminder: $e');
+      return e.toString();
+    }
+  }
+
+  /// Removes an event. Admins only.
+  Future<String> deleteReminder(String groupId, String reminderId) async {
+    try {
+      final groupDoc = await _firestore.collection('groups').doc(groupId).get();
+      if (!groupDoc.exists) return 'Team not found';
+      final admins = List<String>.from(groupDoc.data()?['admins'] ?? []);
+      if (!admins.contains(currentUserId)) return 'Report to admin to set';
+
+      await _firestore
+          .collection('groups')
+          .doc(groupId)
+          .collection('reminders')
+          .doc(reminderId)
+          .delete();
+      return 'success';
+    } catch (e) {
       return e.toString();
     }
   }

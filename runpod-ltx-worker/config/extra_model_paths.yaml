@@ -1,0 +1,39 @@
+# ComfyUI extra model paths for Runpod Serverless persistent storage.
+#
+# Replaces the stock extra_model_paths.yaml in runpod/worker-comfyui:5.10.0-base,
+# which omits diffusion_models, text_encoders, latent_upscale_models, and
+# model_patches required by LTX-2.5.
+
+runpod_volume_models:
+  base_path: /runpod-volume
+  checkpoints: models/checkpoints/
+  diffusion_models: models/diffusion_models/
+  unet: models/unet/
+  text_encoders: models/text_encoders/
+  clip: models/clip/
+  clip_vision: models/clip_vision/
+  vae: models/vae/
+  loras: models/loras/
+  controlnet: models/controlnet/
+  embeddings: models/embeddings/
+  upscale_models: models/upscale_models/
+  latent_upscale_models: models/latent_upscale_models/
+  model_patches: models/model_patches/
+  configs: models/configs/
+
+runpod_volume_comfyui_models:
+  base_path: /runpod-volume/ComfyUI
+  checkpoints: models/checkpoints/
+  diffusion_models: models/diffusion_models/
+  unet: models/unet/
+  text_encoders: models/text_encoders/
+  clip: models/clip/
+  clip_vision: models/clip_vision/
+  vae: models/vae/
+  loras: models/loras/
+  controlnet: models/controlnet/
+  embeddings: models/embeddings/
+  upscale_models: models/upscale_models/
+  latent_upscale_models: models/latent_upscale_models/
+  model_patches: models/model_patches/
+  configs: models/configs/

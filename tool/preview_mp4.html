@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>MP4 frame probe</title>
+<style>body{margin:0;background:#111;color:#ddd;font:12px monospace}
+#v{width:960px;height:540px;display:block;background:#000}
+#c{display:none}</style></head>
+<body>
+<video id="v" playsinline muted preload="auto"></video>
+<canvas id="c"></canvas>
+<div id="info">loading…</div>
+<script>
+const video = document.getElementById('v');
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', {willReadFrequently: true});
+const info = document.getElementById('info');
+const src = new URLSearchParams(location.search).get('src') || 'Studio_720p_export.mp4';
+video.src = src;
+
+window.loaded = new Promise((resolve) => {
+  video.onloadedmetadata = () => {
+    info.textContent = 'metadata ' + video.duration;
+    resolve({duration: video.duration, w: video.videoWidth, h: video.videoHeight});
+  };
+  video.onerror = () => { info.textContent = 'video error'; resolve(null); };
+});
+
+const nextFrame = (t) => new Promise((resolve) => {
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    setTimeout(resolve, 250);
+  };
+  video.addEventListener('seeked', finish, {once: true});
+  video.pause();
+  video.currentTime = Math.min(Math.max(0, t), Math.max(0, (video.duration || 0) - 0.05));
+  setTimeout(finish, 2500);
+});
+
+window.grab = async function (time) {
+  await nextFrame(time);
+  canvas.width = video.videoWidth || 960;
+  canvas.height = video.videoHeight || 540;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
+};
+
+window.stats = function () {
+  const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let sum = 0, min = 255, max = 0, dark = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    sum += l; if (l < min) min = l; if (l > max) max = l; if (l < 12) dark++;
+  }
+  const n = d.length / 4;
+  return {mean: +(sum / n).toFixed(2), min, max, darkFraction: +(dark / n).toFixed(3)};
+};
+</script>
+</body>
+</html>

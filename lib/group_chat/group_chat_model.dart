@@ -80,6 +80,11 @@ class GroupMessageModel {
   final String type; // 'text', 'image', 'system'
   final String? imageUrl;
   final String? senderPhotoURL;
+  final String? mediaUrl;
+  final String? mediaKey;
+  final String? mediaCategory;
+  final DateTime? expiresAt;
+  final int? duration;
 
   GroupMessageModel({
     required this.messageId,
@@ -90,7 +95,20 @@ class GroupMessageModel {
     this.type = 'text',
     this.imageUrl,
     this.senderPhotoURL,
+    this.mediaUrl,
+    this.mediaKey,
+    this.mediaCategory,
+    this.expiresAt,
+    this.duration,
   });
+
+  /// True when an expiring file has passed its expiry time.
+  bool get isMediaExpired {
+    if (mediaCategory == null || mediaCategory == 'image') return false;
+    final expiry = expiresAt;
+    if (expiry == null) return false;
+    return !DateTime.now().isBefore(expiry);
+  }
 
   factory GroupMessageModel.fromMap(Map<String, dynamic> map) {
     // Handle timestamp more gracefully
@@ -111,6 +129,13 @@ class GroupMessageModel {
       type: map['type'] ?? 'text',
       imageUrl: map['imageUrl'],
       senderPhotoURL: map['senderPhotoURL'],
+      mediaUrl: map['mediaUrl']?.toString(),
+      mediaKey: map['mediaKey']?.toString(),
+      mediaCategory: map['mediaCategory']?.toString(),
+      expiresAt: _parseDate(map['expiresAt'] ?? map['expiresAtMs']),
+      duration: map['duration'] is num
+          ? (map['duration'] as num).toInt()
+          : null,
     );
   }
 
@@ -126,6 +151,21 @@ class GroupMessageModel {
       'type': type,
       'imageUrl': imageUrl,
       'senderPhotoURL': senderPhotoURL,
+      if (mediaUrl != null) 'mediaUrl': mediaUrl,
+      if (mediaKey != null) 'mediaKey': mediaKey,
+      if (mediaCategory != null) 'mediaCategory': mediaCategory,
+      if (expiresAt != null) 'expiresAt': Timestamp.fromDate(expiresAt!),
+      if (duration != null) 'duration': duration,
     };
+  }
+
+  static DateTime? _parseDate(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    if (value is num) {
+      return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    }
+    return null;
   }
 }

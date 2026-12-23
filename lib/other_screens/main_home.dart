@@ -10,6 +10,7 @@ import 'package:yoked_in/other_screens/home_screen.dart';
 import 'package:yoked_in/other_screens/user_list_screen.dart';
 import 'package:yoked_in/provider/chat_provider.dart';
 import 'package:yoked_in/provider/group_chat_provider.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 class MainHomeScreen extends ConsumerStatefulWidget {
   const MainHomeScreen({super.key});
@@ -223,45 +224,88 @@ class _MainHomeScreenState extends ConsumerState<MainHomeScreen>
     //     ),
     //   );
     // }
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        elevation: 0,
+    // The badges stay until the user reads the chat or the team.
+    final unread = ref.watch(unreadTotalsProvider);
 
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.grey.shade50,
-        unselectedFontSize: 14,
-        currentIndex: _currentIndex,
-        // unselectedItemColor: Colors.black54,
-        selectedLabelStyle: TextStyle(fontWeight: FontWeight.w600),
-        onTap: (index) {
-          setState(() => _currentIndex = index);
-          // Refresh providers when switching tabs
-          if (index == 1) {
-            // Groups tab
-            ref.invalidate(groupsProvider);
-          } else if (index == 2) {
-            // Users tab
-            ref.invalidate(usersProvider);
-          } else if (index == 0) {
-            // Chats tab
-            ref.invalidate(chatsProvider);
-          }
-        },
-        items: [
-          const BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'Chats'),
-          BottomNavigationBarItem(icon: Icon(Icons.wechat), label: "Teams"),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.people),
-            label: 'Explore',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: "Home",
-          ),
-        ],
+    final palette = context.palette;
+
+    return Scaffold(
+      body: _screens[_currentIndex],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: palette.line)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) {
+            setState(() => _currentIndex = index);
+            // Refresh providers when switching tabs
+            if (index == 1) {
+              // Groups tab
+              ref.invalidate(groupsProvider);
+            } else if (index == 2) {
+              // Users tab
+              ref.invalidate(usersProvider);
+            } else if (index == 0) {
+              // Chats tab
+              ref.invalidate(chatsProvider);
+            }
+          },
+          destinations: [
+            NavigationDestination(
+              icon: _BadgeIcon(
+                icon: Icons.forum_outlined,
+                count: unread.privateChats,
+              ),
+              selectedIcon: _BadgeIcon(
+                icon: Icons.forum,
+                count: unread.privateChats,
+              ),
+              label: 'Chats',
+            ),
+            NavigationDestination(
+              icon: _BadgeIcon(
+                icon: Icons.groups_outlined,
+                count: unread.teams,
+              ),
+              selectedIcon: _BadgeIcon(
+                icon: Icons.groups,
+                count: unread.teams,
+              ),
+              label: 'Teams',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.person_search_outlined),
+              selectedIcon: Icon(Icons.person_search),
+              label: 'Explore',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// A bottom navigation icon with its unread counter on top.
+class _BadgeIcon extends StatelessWidget {
+  const _BadgeIcon({required this.icon, required this.count});
+
+  final IconData icon;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Badge(
+      isLabelVisible: count > 0,
+      backgroundColor: context.palette.danger,
+      textColor: Colors.white,
+      label: Text(count > 99 ? '99+' : '$count'),
+      child: Icon(icon),
     );
   }
 }

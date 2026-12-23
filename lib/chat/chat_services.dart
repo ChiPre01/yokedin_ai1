@@ -11,7 +11,6 @@ class ChatService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   String get currentUserId => _auth.currentUser?.uid ?? '';
-
   // -------------------- USERS --------------------
   Stream<List<UserModel>> getAllUsers() {
     if (currentUserId.isEmpty) return Stream.value([]);

@@ -14,6 +14,7 @@ import 'package:yoked_in/ai/characters/chat/character_memory_service.dart';
 import 'package:yoked_in/ai/config/ai_config.dart';
 import 'package:yoked_in/helper/navigation_helper.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// Chat with one character.
 ///
@@ -244,11 +245,11 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
     final conversationId = _conversationId;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme:  IconThemeData(color: AppColors.text),
         titleSpacing: 0,
         title: Row(
           children: [
@@ -258,10 +259,10 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
               child: Text(
                 value?.name ?? 'Character',
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style:  TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Colors.black87,
+                  color: AppColors.text,
                 ),
               ),
             ),
@@ -270,7 +271,7 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
         actions: [
           IconButton(
             tooltip: 'Voice Call',
-            icon: const Icon(Icons.call_outlined, color: Colors.black87),
+            icon:  Icon(Icons.call_outlined, color: AppColors.text),
             onPressed: () => NavigationHelper.push(
               context,
               CharacterVoiceCallScreen(characterId: widget.characterId),
@@ -278,7 +279,7 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
           ),
           IconButton(
             tooltip: 'Video Call',
-            icon: const Icon(Icons.videocam_outlined, color: Colors.black87),
+            icon:  Icon(Icons.videocam_outlined, color: AppColors.text),
             onPressed: () => NavigationHelper.push(
               context,
               CharacterVideoCallScreen(characterId: widget.characterId),
@@ -286,7 +287,7 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
           ),
           if (conversationId != null)
             PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, color: Colors.black87),
+              icon:  Icon(Icons.more_vert, color: AppColors.text),
               onSelected: (choice) {
                 if (choice == 'clear') _clearHistory();
               },
@@ -309,7 +310,7 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
                         child: Text(
                           _error ?? 'This conversation is not available.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey.shade600),
+                          style: TextStyle(color: AppColors.muted),
                         ),
                       )
                     : _MessageList(
@@ -367,7 +368,7 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         boxShadow: [
           BoxShadow(
             color: Colors.grey.withValues(alpha: 0.2),
@@ -392,13 +393,13 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
                     ? "Today's message limit reached"
                     : 'Message your character…',
                 hintStyle:
-                    TextStyle(fontSize: 13.5, color: Colors.grey.shade400),
+                    TextStyle(fontSize: 13.5, color: AppColors.muted),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(24),
                   borderSide: BorderSide.none,
                 ),
                 filled: true,
-                fillColor: Colors.grey.shade100,
+                fillColor: AppColors.surfaceAlt,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 18,
                   vertical: 10,
@@ -422,7 +423,7 @@ class _CharacterChatScreenState extends ConsumerState<CharacterChatScreen> {
                     onPressed: enabled ? _send : null,
                     icon: Icon(
                       Icons.send,
-                      color: enabled ? Colors.deepPurple : Colors.grey.shade400,
+                      color: enabled ? AppColors.primary : AppColors.muted,
                     ),
                     tooltip: 'Send',
                   ),
@@ -455,7 +456,7 @@ class _MessageList extends ConsumerWidget {
       error: (error, _) => Center(
         child: Text(
           'This conversation could not be loaded.',
-          style: TextStyle(color: Colors.grey.shade600),
+          style: TextStyle(color: AppColors.muted),
         ),
       ),
       data: (items) {
@@ -503,7 +504,7 @@ class _Bubble extends StatelessWidget {
       ),
       padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
       decoration: BoxDecoration(
-        color: isUser ? Colors.deepPurple.shade50 : Colors.grey.shade100,
+        color: isUser ? AppColors.primary.withValues(alpha: 0.10) : AppColors.surfaceAlt,
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(14),
           topRight: const Radius.circular(14),
@@ -517,10 +518,10 @@ class _Bubble extends StatelessWidget {
         children: [
           SelectableText(
             message.text,
-            style: const TextStyle(
+            style:  TextStyle(
               fontSize: 14,
               height: 1.35,
-              color: Colors.black87,
+              color: AppColors.text,
             ),
           ),
           if (!isUser && !message.expression.gesture.isNone)
@@ -531,7 +532,7 @@ class _Bubble extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontStyle: FontStyle.italic,
-                  color: Colors.grey.shade600,
+                  color: AppColors.muted,
                 ),
               ),
             ),
@@ -540,7 +541,7 @@ class _Bubble extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 time,
-                style: TextStyle(fontSize: 10.5, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 10.5, color: AppColors.muted),
               ),
             ),
         ],
@@ -581,7 +582,7 @@ class _TypingBubble extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
+              color: AppColors.surfaceAlt,
               borderRadius: BorderRadius.circular(14),
             ),
             child: SizedBox(
@@ -593,7 +594,7 @@ class _TypingBubble extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     letterSpacing: 1.5,
-                    color: Colors.grey.shade500,
+                    color: AppColors.muted,
                   ),
                 ),
               ),
@@ -616,11 +617,11 @@ class _Avatar extends StatelessWidget {
     final value = character;
     final fallback = CircleAvatar(
       radius: size / 2,
-      backgroundColor: Colors.deepPurple.shade50,
+      backgroundColor: AppColors.primary.withValues(alpha: 0.10),
       child: Icon(
         Icons.person_outline,
         size: size * 0.55,
-        color: Colors.deepPurple.shade200,
+        color: AppColors.primary.withValues(alpha: 0.32),
       ),
     );
 
@@ -660,10 +661,10 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               name,
-              style: const TextStyle(
+              style:  TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                color: Colors.black87,
+                color: AppColors.text,
               ),
             ),
             const SizedBox(height: 6),
@@ -671,7 +672,7 @@ class _EmptyState extends StatelessWidget {
               'Say hello. $name will answer in character and remember what '
               'matters as you talk.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 13, color: AppColors.muted),
             ),
           ],
         ),

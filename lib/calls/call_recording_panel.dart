@@ -9,6 +9,7 @@ import 'package:yoked_in/calls/call_meeting_repository.dart';
 import 'package:yoked_in/calls/call_recording_models.dart';
 import 'package:yoked_in/calls/call_recording_repository.dart';
 import 'package:yoked_in/calls/call_transcription_pipeline.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// Shows the latest recorded call for a conversation and drives the
 /// transcript → minutes workflow.
@@ -303,13 +304,13 @@ class _CallRecordingPanelState extends ConsumerState<CallRecordingPanel> {
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.grey.shade50,
+          color: AppColors.surfaceAlt,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: AppColors.line),
         ),
         child: Row(
           children: [
-            Icon(Icons.graphic_eq, size: 18, color: Colors.grey.shade600),
+            Icon(Icons.graphic_eq, size: 18, color: AppColors.muted),
             const SizedBox(width: 10),
             const Expanded(
               child: Text(

@@ -1,0 +1,27 @@
+# Local test environments & secrets
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local downloaded models or test media
+models/
+outputs/
+*.mp4
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Editor / OS junk
+.DS_Store
+Thumbs.db

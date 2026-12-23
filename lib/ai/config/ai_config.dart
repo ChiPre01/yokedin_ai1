@@ -27,9 +27,22 @@ class AIConfig {
   static const String characterChatPath = "/ai/characters/chat";
   static const String characterMemoryPath = "/ai/characters/memory";
 
+  /// Movie Studio endpoints. Screenplay generation is a text call; a scene
+  /// image goes to FLUX and takes noticeably longer.
+  static const String movieScriptPath = "/ai/movies/script";
+  static const String movieScenePath = "/ai/movies/scene";
+
   /// Chat sends the user's message, so it gets its own per-minute bucket on
   /// the Worker instead of sharing the one used by minutes and summaries.
   static const Duration characterChatTimeout = Duration(seconds: 45);
+
+  /// Movie Studio ceilings. Display only: the Worker reserves the real
+  /// allowance itself, and these numbers must match it.
+  static const int movieDailyMovieLimit = 4;
+  static const int movieDailySceneLimit = 24;
+
+  static const Duration movieScriptTimeout = Duration(seconds: 60);
+  static const Duration movieSceneTimeout = Duration(seconds: 150);
 
   /// User messages a character chat may send per day.
   /// Must match CHARACTER_DAILY_MESSAGE_LIMIT in the Worker.
@@ -41,7 +54,7 @@ class AIConfig {
   static const int characterMemoryBatchSize = 20;
 
   /// Provider label used in AI copy.
-  static const String aiProviderName = "Groq AI";
+  static const String aiProviderName = "AI";
 
   /// Model served by the Worker. Display only: the API key lives in Worker
   /// secrets and never reaches the client.
@@ -62,6 +75,8 @@ class AIConfig {
   static const Duration summaryCallTimeout = Duration(seconds: 60);
   static const Duration smartRepliesCallTimeout = Duration(seconds: 40);
 
+  /// One movie scene is generated per request, each with its own provider
+  /// timeout, so this only bounds a single call from the client side.
   /// One recording part is transcribed server-side with its own provider
   /// timeout; this ceiling only bounds the client wait.
   static const Duration transcriptionCallTimeout = Duration(seconds: 120);

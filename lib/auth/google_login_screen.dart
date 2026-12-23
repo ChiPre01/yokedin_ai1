@@ -26,7 +26,7 @@ class GoogleLoginScreen extends ConsumerWidget {
             description: next.error!,
           );
         });
-      }
+      } 
     });
 
     return Column(

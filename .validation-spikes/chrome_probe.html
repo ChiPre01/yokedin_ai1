@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Chrome encoding probe</title></head>
+<body>
+<pre id="out">running…</pre>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>
+const out = document.getElementById('out');
+const report = {};
+const t0 = performance.now();
+
+function post(path, body, type) {
+  return fetch('http://localhost:8099' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': type || 'application/octet-stream' },
+    body,
+  });
+}
+
+async function probeCapabilities() {
+  report.userAgent = navigator.userAgent;
+  report.hardwareConcurrency = navigator.hardwareConcurrency;
+  report.crossOriginIsolated = window.crossOriginIsolated;
+  report.sharedArrayBuffer = typeof SharedArrayBuffer;
+  report.webcodecs = {
+    VideoEncoder: typeof VideoEncoder,
+    AudioEncoder: typeof AudioEncoder,
+    VideoDecoder: typeof VideoDecoder,
+  };
+  const trySupport = async (fn, cfg) => {
+    try { return (await fn(cfg)).supported; } catch (e) { return 'ERR: ' + e.name; }
+  };
+  if (typeof VideoEncoder !== 'undefined') {
+    report.h264_baseline_720p = await trySupport(VideoEncoder.isConfigSupported, {
+      codec: 'avc1.42001f', width: 1280, height: 720, bitrate: 2500000, framerate: 24,
+    });
+    report.h264_high_720p = await trySupport(VideoEncoder.isConfigSupported, {
+      codec: 'avc1.64001f', width: 1280, height: 720, bitrate: 2500000, framerate: 24,
+    });
+    report.vp8 = await trySupport(VideoEncoder.isConfigSupported, {
+      codec: 'vp8', width: 1280, height: 720, bitrate: 2500000, framerate: 24,
+    });
+    report.vp9 = await trySupport(VideoEncoder.isConfigSupported, {
+      codec: 'vp09.00.10.08', width: 1280, height: 720, bitrate: 2500000, framerate: 24,
+    });
+    report.av1 = await trySupport(VideoEncoder.isConfigSupported, {
+      codec: 'av01.0.04M.08', width: 1280, height: 720, bitrate: 2500000, framerate: 24,
+    });
+  }
+  if (typeof AudioEncoder !== 'undefined') {
+    report.aac = await trySupport(AudioEncoder.isConfigSupported, {
+      codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000,
+    });
+    report.opus = await trySupport(AudioEncoder.isConfigSupported, {
+      codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000,
+    });
+  }
+  report.mediaRecorder = {
+    mp4_avc1_aac: MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42001f,mp4a.40.2'),
+    mp4_plain: MediaRecorder.isTypeSupported('video/mp4'),
+    webm_vp9_opus: MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus'),
+    webm_vp8_opus: MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus'),
+  };
+}
+
+// Draw a real animated frame (background fill + moving circle + text) so the
+// encoder does representative work.
+function drawFrame(ctx, i, w, h) {
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, '#1b2a4a');
+  g.addColorStop(1, '#8a4b2a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#f2e7d5';
+  ctx.beginPath();
+  ctx.arc(w * (0.2 + 0.5 * (i / 72)), h * 0.45, h * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `600 ${Math.round(h * 0.06)}px sans-serif`;
+  ctx.fillText('Yoked In — frame ' + i, w * 0.06, h * 0.9);
+}
+
+// WebCodecs raw encode throughput (no muxing): how fast can Chrome encode?
+async function probeWebCodecsThroughput() {
+  if (typeof VideoEncoder === 'undefined') return;
+  const w = 1280, h = 720, n = 72;
+  const canvas = new OffscreenCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  let chunks = 0, bytes = 0;
+  const encoder = new VideoEncoder({
+    output: (chunk) => { chunks++; bytes += chunk.byteLength; },
+    error: (e) => { report.webcodecsError = String(e); },
+  });
+  encoder.configure({ codec: 'avc1.42001f', width: w, height: h, bitrate: 2500000, framerate: 24, latencyMode: 'quality' });
+  const start = performance.now();
+  for (let i = 0; i < n; i++) {
+    drawFrame(ctx, i, w, h);
+    const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / 24), duration: Math.round(1e6 / 24) });
+    encoder.encode(frame, { keyFrame: i % 24 === 0 });
+    frame.close();
+  }
+  await encoder.flush();
+  encoder.close();
+  const ms = performance.now() - start;
+  report.webcodecsEncode = {
+    frames: n, totalMs: Math.round(ms), msPerFrame: +(ms / n).toFixed(2),
+    fps: +(1000 / (ms / n)).toFixed(1), chunks, bytes,
+  };
+}
+
+// MediaRecorder -> real .mp4 file with audio, saved to disk by the sink.
+async function probeMediaRecorderMp4() {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const stream = canvas.captureStream(24);
+
+  // A real audio track: 440 Hz tone through a MediaStreamDestination.
+  let audioCtx;
+  try {
+    audioCtx = new AudioContext({ sampleRate: 48000 });
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    gain.gain.value = 0.08;
+    const dest = audioCtx.createMediaStreamDestination();
+    osc.connect(gain).connect(dest);
+    osc.start();
+    dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+    report.audioTrackAttached = true;
+  } catch (e) {
+    report.audioTrackAttached = 'ERR: ' + e.message;
+  }
+
+  const mime = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42001f,mp4a.40.2')
+    ? 'video/mp4;codecs=avc1.42001f,mp4a.40.2'
+    : 'video/mp4';
+  let rec;
+  try {
+    rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2500000 });
+  } catch (e) {
+    report.mediaRecorderError = 'ERR: ' + e.message;
+    return;
+  }
+  const chunks = [];
+  rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+  const done = new Promise((r) => (rec.onstop = r));
+  rec.start(250);
+
+  // 3 seconds @ 24 fps = 72 frames.
+  for (let i = 0; i < 72; i++) {
+    drawFrame(ctx, i, canvas.width, canvas.height);
+    await new Promise((r) => setTimeout(r, 1000 / 24));
+  }
+  rec.stop();
+  await done;
+  const blob = new Blob(chunks, { type: mime.split(';')[0] });
+  const buf = await blob.arrayBuffer();
+
+  // Container sanity: first boxes and whether moov/mdat are present.
+  const head = new Uint8Array(buf.slice(0, 64));
+  const ascii = Array.from(head).map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('');
+  const all = new Uint8Array(buf);
+  const text = Array.from(all.slice(0, 4096)).map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('');
+  report.mp4 = {
+    mime, bytes: buf.byteLength, first64: ascii,
+    hasFtyp: ascii.includes('ftyp'),
+    hasMoovPrefix: text.includes('moov'),
+    hasMdatPrefix: text.includes('mdat'),
+    hasAvc1: text.includes('avc1'),
+    hasMp4a: text.includes('mp4a'),
+  };
+
+  // Duration as reported by a real media element.
+  const url = URL.createObjectURL(blob);
+  report.mp4.durationS = await new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.src = url;
+    v.onloadedmetadata = () => resolve(+v.duration.toFixed(2));
+    v.onerror = () => resolve('ERR');
+    setTimeout(() => resolve('timeout'), 5000);
+  });
+  report.mp4.videoWidth = await new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.src = url;
+    v.onloadedmetadata = () => resolve(v.videoWidth + 'x' + v.videoHeight);
+    v.onerror = () => resolve('ERR');
+    setTimeout(() => resolve('timeout'), 5000);
+  });
+
+  await post('/video', buf);
+  if (audioCtx) await audioCtx.close();
+}
+
+(async () => {
+  try {
+    await probeCapabilities();
+    await probeWebCodecsThroughput();
+    await probeMediaRecorderMp4();
+  } catch (e) {
+    report.fatal = String(e) + '\n' + (e.stack || '');
+  }
+  report.elapsedMs = Math.round(performance.now() - t0);
+  out.textContent = JSON.stringify(report, null, 2);
+  await post('/results', JSON.stringify(report), 'application/json');
+  document.title = 'PROBE_DONE';
+})();
+</script>
+</body>
+</html>

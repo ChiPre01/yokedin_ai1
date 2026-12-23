@@ -5,6 +5,7 @@ import 'package:yoked_in/ai/characters/characters_service.dart';
 import 'package:yoked_in/ai/characters/voice/character_gender.dart';
 import 'package:yoked_in/ai/characters/voice/character_voice_settings.dart';
 import 'package:yoked_in/ai/characters/voice/character_voice_sheet.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// Edits the parts of a character that are safe to change after creation.
 ///
@@ -140,14 +141,14 @@ class _CharacterEditScreenState extends ConsumerState<CharacterEditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        title: const Text(
+        iconTheme:  IconThemeData(color: AppColors.text),
+        title:  Text(
           'Edit character',
-          style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.text),
         ),
       ),
       body: _loading
@@ -238,7 +239,7 @@ class _CharacterEditScreenState extends ConsumerState<CharacterEditScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade600,
+                    color: AppColors.muted,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -256,7 +257,7 @@ class _CharacterEditScreenState extends ConsumerState<CharacterEditScreen> {
                   'portrait stay as they are.',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: Colors.grey.shade500,
+                    color: AppColors.muted,
                   ),
                 ),
                 if (_error != null) ...[

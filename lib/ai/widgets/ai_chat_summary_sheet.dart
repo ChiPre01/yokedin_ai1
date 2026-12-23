@@ -7,6 +7,7 @@ import 'package:yoked_in/ai/services/groq_service.dart';
 import 'package:yoked_in/ai/services/meeting_minutes_service.dart';
 import 'package:yoked_in/provider/chat_provider.dart';
 import 'package:yoked_in/provider/group_chat_provider.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// Message types that carry readable text. Private chats persist `user`
 /// (see ChatService.sendMessage); group chats persist `text`. Media, call and
@@ -214,8 +215,8 @@ class _ChatSummarySheetState extends ConsumerState<_ChatSummarySheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.only(
@@ -234,7 +235,7 @@ class _ChatSummarySheetState extends ConsumerState<_ChatSummarySheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: AppColors.line,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -263,7 +264,7 @@ class _ChatSummarySheetState extends ConsumerState<_ChatSummarySheet> {
                     ),
                     Text(
                       widget.conversationTitle,
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ],
                 ),
@@ -329,13 +330,13 @@ class _ChatSummarySheetState extends ConsumerState<_ChatSummarySheet> {
               const CircularProgressIndicator(),
               const SizedBox(height: 16),
               Text(
-                'Groq AI is summarizing the conversation...',
-                style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+                'AI is summarizing the conversation...',
+                style: TextStyle(fontSize: 14, color: AppColors.muted),
               ),
               const SizedBox(height: 6),
               Text(
                 'Analyzing messages, topics, and key points',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ],
           ),
@@ -369,13 +370,13 @@ class _ChatSummarySheetState extends ConsumerState<_ChatSummarySheet> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.line),
       ),
       child: Text(
         _summary ?? '',
-        style: const TextStyle(fontSize: 14.5, height: 1.5, color: Colors.black87),
+        style:  TextStyle(fontSize: 14.5, height: 1.5, color: AppColors.text),
       ),
     );
   }

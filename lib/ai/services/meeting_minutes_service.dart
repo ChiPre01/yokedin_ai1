@@ -107,7 +107,7 @@ class MeetingMinutesService {
           'Discussion focused on project roadmap, upcoming feature rollouts, and task delegation for the week. Key milestones were agreed upon with upcoming deadlines.',
       keyDecisions: [
         'Approved Phase 1 design for AI meeting minutes integration.',
-        'Agreed to prioritize free-tier AI APIs (Groq Whisper & Gemini Flash) to avoid unexpected subscription costs.',
+        'Agreed to prioritize free-tier AI APIs to avoid unexpected subscription costs.',
         'Scheduled next sync for Friday at 10:00 AM.',
       ],
       actionItems: [

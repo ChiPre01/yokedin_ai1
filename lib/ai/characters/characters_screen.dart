@@ -7,6 +7,7 @@ import 'package:yoked_in/ai/characters/chat/character_chat_list_screen.dart';
 import 'package:yoked_in/ai/characters/create_character_screen.dart';
 import 'package:yoked_in/helper/navigation_helper.dart';
 import 'package:yoked_in/widgets/cloudflare_media_image.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// The signed-in user's AI characters.
 class CharactersScreen extends ConsumerWidget {
@@ -17,15 +18,15 @@ class CharactersScreen extends ConsumerWidget {
     final characters = ref.watch(charactersStreamProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
-        title: const Text(
+        title:  Text(
           'AI Characters',
-          style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.text),
         ),
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme:  IconThemeData(color: AppColors.text),
         actions: [
           IconButton(
             tooltip: 'Conversations',
@@ -112,7 +113,7 @@ class _CharacterCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               child: Container(
                 width: double.infinity,
-                color: Colors.grey.shade100,
+                color: AppColors.surfaceAlt,
                 child: character.hasPortrait
                     ? CloudflareMediaImage(
                         imageUrl: character.imageUrl,
@@ -128,10 +129,10 @@ class _CharacterCard extends StatelessWidget {
             character.name.isEmpty ? 'Unnamed character' : character.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style:  TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w600,
-              color: Colors.black87,
+              color: AppColors.text,
             ),
           ),
           const SizedBox(height: 2),
@@ -140,7 +141,7 @@ class _CharacterCard extends StatelessWidget {
             '${CharacterCategory.labelFor(character.category)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
         ],
       ),
@@ -162,7 +163,7 @@ class _Initials extends StatelessWidget {
         width: size * 2,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.deepPurple.shade50,
+          color: AppColors.primary.withValues(alpha: 0.10),
           shape: BoxShape.circle,
         ),
         child: Text(
@@ -170,7 +171,7 @@ class _Initials extends StatelessWidget {
           style: TextStyle(
             fontSize: size * 0.8,
             fontWeight: FontWeight.w600,
-            color: Colors.deepPurple.shade200,
+            color: AppColors.primary.withValues(alpha: 0.32),
           ),
         ),
       ),
@@ -201,22 +202,22 @@ class _Message extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 46, color: Colors.deepPurple.shade100),
+            Icon(icon, size: 46, color: AppColors.primary.withValues(alpha: 0.16)),
             const SizedBox(height: 14),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style:  TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Colors.black87,
+                color: AppColors.text,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               body,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 13, color: AppColors.muted),
             ),
             const SizedBox(height: 18),
             FilledButton(onPressed: onAction, child: Text(actionLabel)),

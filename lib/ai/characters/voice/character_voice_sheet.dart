@@ -4,6 +4,7 @@ import 'package:yoked_in/ai/characters/voice/character_accent.dart';
 import 'package:yoked_in/ai/characters/voice/character_voice_controller.dart';
 import 'package:yoked_in/ai/characters/voice/character_voice_settings.dart';
 import 'package:yoked_in/ai/characters/voice/device_voice.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 /// Edits one character's voice preferences and returns them, so the caller can
 /// save them with the rest of the character.
@@ -32,7 +33,7 @@ class CharacterVoiceSheet extends ConsumerStatefulWidget {
     return showModalBottomSheet<CharacterVoiceSettings>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -121,25 +122,25 @@ class _CharacterVoiceSheetState extends ConsumerState<CharacterVoiceSheet> {
                   height: 4,
                   width: 40,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: AppColors.line,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
+               Text(
                 'Voice',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
-                  color: Colors.black87,
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 'Choose how this character sounds. What is actually installed '
                 'is checked on each device.',
-                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12.5, color: AppColors.muted),
               ),
               const SizedBox(height: 18),
               _label('Accent'),
@@ -190,7 +191,7 @@ class _CharacterVoiceSheetState extends ConsumerState<CharacterVoiceSheet> {
               Text(
                 'Devices that do not report a voice\'s gender are still used, '
                 'so this never leaves a character silent.',
-                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 11.5, color: AppColors.muted),
               ),
               const SizedBox(height: 16),
               _label('Preferred installed voice'),
@@ -206,7 +207,7 @@ class _CharacterVoiceSheetState extends ConsumerState<CharacterVoiceSheet> {
                               'voice will be used.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade600,
+                        color: AppColors.muted,
                       ),
                     );
                   }
@@ -252,7 +253,7 @@ class _CharacterVoiceSheetState extends ConsumerState<CharacterVoiceSheet> {
                     _settings.rate.toStringAsFixed(2),
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade600,
+                      color: AppColors.muted,
                     ),
                   ),
                 ],
@@ -277,7 +278,7 @@ class _CharacterVoiceSheetState extends ConsumerState<CharacterVoiceSheet> {
                         : 'Role default (${rolePitch.toStringAsFixed(2)})',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade600,
+                      color: AppColors.muted,
                     ),
                   ),
                 ],
@@ -339,7 +340,7 @@ class _CharacterVoiceSheetState extends ConsumerState<CharacterVoiceSheet> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: Colors.grey.shade600,
+          color: AppColors.muted,
         ),
       ),
     );

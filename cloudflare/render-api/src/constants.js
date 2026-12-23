@@ -50,6 +50,21 @@ export function outputKeyFor(ownerUid, jobId) {
   return `render-outputs/${ownerUid}/${jobId}.mp4`;
 }
 
+/**
+ * Older releases stored outputs at render-outputs/<uid>/<jobId>.mp4.
+ * Completed jobs that predate attempt-specific keys stay readable and
+ * deletable through this legacy path, but new writes always use outputKeyFor.
+ */
+export function legacyOutputKeyFor(ownerUid, jobId) {
+  return `render-outputs/${ownerUid}/${jobId}.mp4`;
+}
+
+export function outputKeyMatches(ownerUid, jobId, attempt, key, options = {}) {
+  if (!key) return false;
+  if (key === outputKeyFor(ownerUid, jobId, attempt)) return true;
+  return Boolean(options.allowLegacy) && key === legacyOutputKeyFor(ownerUid, jobId);
+}
+
 export function manifestKeyFor(ownerUid, jobId) {
   return `render-manifests/${ownerUid}/${jobId}.json`;
 }

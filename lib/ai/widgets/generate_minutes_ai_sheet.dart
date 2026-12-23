@@ -6,6 +6,7 @@ import 'package:yoked_in/ai/models/meeting_minutes_model.dart';
 import 'package:yoked_in/ai/screens/meeting_minutes_detail_screen.dart';
 import 'package:yoked_in/ai/services/groq_service.dart';
 import 'package:yoked_in/calls/call_recording_panel.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 void showGenerateMinutesAISheet({
   required BuildContext context,
@@ -66,7 +67,7 @@ Alice: Exactly. We decided to place the Minutes option inside the more menu on b
 Bob: Yes, I tested it. Clicking Minutes displays all summarized titles with timestamps, and tapping any title opens the full executive summary and action items.
 Alice: Perfect! Let's make sure we also add AI summarization so users don't have to write notes manually. Can you finalize the Firestore rules and verify the build on Android and iOS by Friday?
 Bob: Absolutely, I will take care of the Firestore rules and mobile builds by Friday.
-Alice: Great, and I will handle setting up the Groq Whisper backend endpoint for post-call audio transcription.
+Alice: Great, and I will handle setting up the AI transcription backend endpoint for post-call audio.
 Bob: Sounds like a plan. Let's sync again next Monday at 10 AM to review everything.
 Alice: Agreed! Talk to you Monday. Bye!
 ''';
@@ -177,8 +178,8 @@ Alice: Agreed! Talk to you Monday. Bye!
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.9,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.only(
@@ -197,7 +198,7 @@ Alice: Agreed! Talk to you Monday. Bye!
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: AppColors.line,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -222,12 +223,12 @@ Alice: Agreed! Talk to you Monday. Bye!
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Generate Minutes with Groq AI',
+                      'Generate Minutes with AI',
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       'AI Conversation Intelligence (${AIConfig.groqModel})',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
                     ),
                   ],
                 ),
@@ -282,12 +283,12 @@ Alice: Agreed! Talk to you Monday. Bye!
                       hintText:
                           'Paste conversation transcript, dialogue, or call notes here...',
                       hintStyle:
-                          TextStyle(fontSize: 13, color: Colors.grey.shade400),
+                          TextStyle(fontSize: 13, color: AppColors.muted),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                       filled: true,
-                      fillColor: Colors.grey.shade50,
+                      fillColor: AppColors.surfaceAlt,
                     ),
                   ),
 
@@ -342,7 +343,7 @@ Alice: Agreed! Talk to you Monday. Bye!
                   : const Icon(Icons.auto_awesome, size: 20),
               label: Text(
                 _isGenerating
-                    ? 'Groq AI is analyzing conversation...'
+                    ? 'AI is analyzing the conversation...'
                     : 'Generate Meeting Minutes',
                 style:
                     const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),

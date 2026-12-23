@@ -28,6 +28,7 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  animations: ^3.0.0
   camera: ^0.12.2
   cherry_toast: ^1.13.0
   cloud_firestore: ^6.8.0
@@ -41,6 +42,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_local_notifications: ^22.3.0
+  flutter_markdown_plus: ^1.1.0
   flutter_riverpod: ^3.4.2
   flutter_tts: ^4.2.5
   google_sign_in: ^7.2.0
@@ -52,6 +54,7 @@ dependencies:
   path_provider: ^2.1.6
   permission_handler: ^12.0.1
   record: ^7.1.2
+  shared_preferences: ^2.5.6
   speech_to_text: ^7.5.0
   uuid: ^4.6.0
   video_player: ^2.14.1
@@ -76,7 +79,7 @@ flutter:
   uses-material-design: true
   # To add assets to your application, add an assets section, like this:
   assets:
-    - images/
+    - assets/
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see

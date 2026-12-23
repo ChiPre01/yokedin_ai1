@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:yoked_in/ai/models/meeting_minutes_model.dart';
 import 'package:yoked_in/ai/services/meeting_minutes_service.dart';
+import 'package:yoked_in/theme/app_theme.dart';
 
 class MeetingMinutesDetailScreen extends ConsumerStatefulWidget {
   final MeetingMinutesModel minute;
@@ -140,15 +141,15 @@ class _MeetingMinutesDetailScreenState
     final formattedDate = dateFormat.format(_currentMinute.createdAt);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
+        title:  Text(
           'Meeting Minutes',
-          style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.text),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0.5,
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme:  IconThemeData(color: AppColors.text),
         actions: [
           IconButton(
             tooltip: 'Copy minutes',
@@ -215,9 +216,9 @@ class _MeetingMinutesDetailScreenState
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.line),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -243,10 +244,10 @@ class _MeetingMinutesDetailScreenState
               Expanded(
                 child: Text(
                   _currentMinute.title,
-                  style: const TextStyle(
+                  style:  TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: AppColors.text,
                   ),
                 ),
               ),
@@ -255,11 +256,11 @@ class _MeetingMinutesDetailScreenState
           const SizedBox(height: 16),
           Row(
             children: [
-              Icon(Icons.calendar_today_outlined, size: 16, color: Colors.grey.shade600),
+              Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.muted),
               const SizedBox(width: 6),
               Text(
                 formattedDate,
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                style: TextStyle(fontSize: 13, color: AppColors.muted),
               ),
             ],
           ),
@@ -267,11 +268,11 @@ class _MeetingMinutesDetailScreenState
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(Icons.timer_outlined, size: 16, color: Colors.grey.shade600),
+                Icon(Icons.timer_outlined, size: 16, color: AppColors.muted),
                 const SizedBox(width: 6),
                 Text(
                   'Call duration: ${_currentMinute.formattedDuration}',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                  style: TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
               ],
             ),
@@ -296,7 +297,7 @@ class _MeetingMinutesDetailScreenState
                     ),
                   ),
                   label: Text(name, style: const TextStyle(fontSize: 13)),
-                  backgroundColor: Colors.grey.shade100,
+                  backgroundColor: AppColors.surfaceAlt,
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 );
@@ -313,9 +314,9 @@ class _MeetingMinutesDetailScreenState
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,12 +325,12 @@ class _MeetingMinutesDetailScreenState
             children: [
               Icon(Icons.notes_rounded, color: Colors.blue.shade600, size: 20),
               const SizedBox(width: 8),
-              const Text(
+               Text(
                 'Executive Summary',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: AppColors.text,
                 ),
               ),
             ],
@@ -337,10 +338,10 @@ class _MeetingMinutesDetailScreenState
           const SizedBox(height: 12),
           Text(
             _currentMinute.summary,
-            style: const TextStyle(
+            style:  TextStyle(
               fontSize: 14.5,
               height: 1.5,
-              color: Colors.black87,
+              color: AppColors.text,
             ),
           ),
         ],
@@ -353,9 +354,9 @@ class _MeetingMinutesDetailScreenState
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -365,12 +366,12 @@ class _MeetingMinutesDetailScreenState
               Icon(Icons.lightbulb_outline_rounded,
                   color: Colors.amber.shade700, size: 20),
               const SizedBox(width: 8),
-              const Text(
+               Text(
                 'Key Decisions',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: AppColors.text,
                 ),
               ),
             ],
@@ -412,23 +413,23 @@ class _MeetingMinutesDetailScreenState
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.check_circle_outline, color: Colors.green.shade600, size: 20),
+              Icon(Icons.check_circle_outline, color: AppColors.success, size: 20),
               const SizedBox(width: 8),
-              const Text(
+               Text(
                 'Action Items',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: AppColors.text,
                 ),
               ),
             ],
@@ -442,10 +443,10 @@ class _MeetingMinutesDetailScreenState
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: item.isCompleted ? Colors.grey.shade50 : Colors.green.shade50.withValues(alpha: 0.3),
+                color: item.isCompleted ? AppColors.surfaceAlt : Colors.green.shade50.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: item.isCompleted ? Colors.grey.shade300 : Colors.green.shade200,
+                  color: item.isCompleted ? AppColors.line : Colors.green.shade200,
                 ),
               ),
               child: Row(
@@ -473,8 +474,8 @@ class _MeetingMinutesDetailScreenState
                                   ? TextDecoration.lineThrough
                                   : null,
                               color: item.isCompleted
-                                  ? Colors.grey.shade600
-                                  : Colors.black87,
+                                  ? AppColors.muted
+                                  : AppColors.text,
                             ),
                           ),
                           if (item.assignee != null || item.dueDate != null) ...[
@@ -536,9 +537,9 @@ class _MeetingMinutesDetailScreenState
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.line),
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -558,12 +559,12 @@ class _MeetingMinutesDetailScreenState
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
+                      color: AppColors.line,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       segment.timestamp,
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade800),
+                      style: TextStyle(fontSize: 11, color: AppColors.text),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -573,10 +574,10 @@ class _MeetingMinutesDetailScreenState
                       children: [
                         Text(
                           segment.speaker,
-                          style: const TextStyle(
+                          style:  TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: Colors.black54,
+                            color: AppColors.muted,
                           ),
                         ),
                         const SizedBox(height: 2),

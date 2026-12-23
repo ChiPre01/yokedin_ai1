@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "model_family": "LTX-2.5",
+  "huggingface_repo": "Lightricks/LTX-2.5",
+  "gated": true,
+  "license": "LTX-2.x Community License (free under $10M ARR; accept terms on Hugging Face before downloading)",
+  "required_models": [
+    {
+      "id": "transformer",
+      "role": "diffusion_model",
+      "comfy_folder": "diffusion_models",
+      "filename": "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+      "hf_path": "diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+      "expected_size_bytes": 21504000000,
+      "min_size_bytes": 19000000000
+    },
+    {
+      "id": "text_encoder",
+      "role": "text_encoder",
+      "comfy_folder": "text_encoders",
+      "filename": "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "hf_path": "text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "expected_size_bytes": 15373000000,
+      "min_size_bytes": 13500000000
+    },
+    {
+      "id": "video_vae",
+      "role": "vae",
+      "comfy_folder": "vae",
+      "filename": "ltx-2.5-video-vae-bf16.safetensors",
+      "hf_path": "vae/ltx-2.5-video-vae-bf16.safetensors",
+      "expected_size_bytes": 1472200000,
+      "min_size_bytes": 1200000000
+    },
+    {
+      "id": "audio_vae",
+      "role": "audio_vae",
+      "comfy_folder": "vae",
+      "filename": "ltx-2.5-audio-vae-bf16.safetensors",
+      "hf_path": "vae/ltx-2.5-audio-vae-bf16.safetensors",
+      "expected_size_bytes": 364900000,
+      "min_size_bytes": 300000000
+    }
+  ],
+  "optional_models": [
+    {
+      "id": "video_vae_conv",
+      "role": "vae_alternative_low_memory",
+      "comfy_folder": "vae",
+      "filename": "ltx-2.5-video-vae-conv-bf16.safetensors",
+      "hf_path": "vae/ltx-2.5-video-vae-conv-bf16.safetensors",
+      "expected_size_bytes": 1452300000,
+      "min_size_bytes": 1200000000
+    },
+    {
+      "id": "spatial_upscaler_x2",
+      "role": "latent_upscale_model",
+      "comfy_folder": "latent_upscale_models",
+      "filename": "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "hf_path": "latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "expected_size_bytes": 995800000,
+      "min_size_bytes": 800000000
+    }
+  ]
+}
